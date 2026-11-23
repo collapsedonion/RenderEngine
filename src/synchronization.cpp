@@ -88,23 +88,6 @@ std::pair<vk::Semaphore, bool> get_next_semaphore(
     return {*new_semaphore, wait};
 }
 
-void test_semaphores() {
-    std::vector<vk::Semaphore *> pseudo_resources;
-    std::vector<vk::Semaphore **> semaphores;
-    pseudo_resources.reserve(20);
-
-    for (uint32_t i = 0; i < 20; i++) {
-        pseudo_resources.push_back(nullptr);
-        semaphores.push_back(&pseudo_resources[i]);
-    }
-
-    get_next_semaphore(5, semaphores.data());
-    get_next_semaphore(5, semaphores.data() + 5);
-    get_next_semaphore(5, semaphores.data() + 10);
-    get_next_semaphore(5, semaphores.data() + 15);
-    get_next_semaphore(5, semaphores.data() + 5);
-}
-
 bool is_waited(vk::Semaphore* semaphore) {
    return semaphore_reverse_map.contains(semaphore) && !semaphores_resources[semaphore_reverse_map[semaphore]].accessed;
 }
