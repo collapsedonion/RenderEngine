@@ -3,13 +3,18 @@
 //
 module;
 
-#include <glfw/glfw3.h>
+
+#ifdef __linux__
+#include <GLFW/glfw3.h>
+#endif
+
 #include <glm/matrix.hpp>
 
 #include "glm/gtx/io.hpp"
 
 #ifdef __APPLE__
 #include <filesystem>
+#include <glfw/glfw3.h>
 #include <memory>
 #include <functional>
 #include <unordered_map>

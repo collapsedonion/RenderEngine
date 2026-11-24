@@ -56,18 +56,21 @@ target_link_libraries(
         PRIVATE
         RenderEngineLib
         ResourceLib
+#        glfw
         glm::glm
 )
 
 set(SHADERS engine_default_materials engine_geometry_pass engine_light_pass)
 
 foreach(SHADER ${SHADERS})
+    message("Generating shader compilation")
     add_custom_command(
             OUTPUT ${SHADER_DST}/${SHADER}.spv
             DEPENDS ${SHADER_SRC}/${SHADER}.slang
             COMMAND slangc ${SHADER_SRC}/${SHADER}.slang -fvk-use-entrypoint-name -o ${SHADER_DST}/${SHADER}.spv
     )
 
+    message("Detected shader at " ${SHADER_DST}/${SHADER}.spv)
     list(APPEND SHADER_SPVS ${SHADER_DST}/${SHADER}.spv)
 endforeach ()
 

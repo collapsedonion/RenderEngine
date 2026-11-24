@@ -36,6 +36,7 @@ import command_encoders;
 import synchronization;
 import render_engine_shares;
 import Image;
+import engine_constants;
 
 inline void init_command_pool() {
     auto device = vk::Device(vkb_device.device);
@@ -75,16 +76,24 @@ void RenderEngine::init(
             .enable_extensions(glfw_extension_count, glfw_extensions)
             .enable_validation_layers();
 
-    auto instance = instance_builder.build();
+    vkb::SystemInfo system_info = vkb::SystemInfo::get_system_info().value();
 
-    if (!instance.has_value()) {
+    if (system_info.is_extension_available(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME))
+    {
+        enabled_additional_extensions.extended_color_space = true;
+        instance_builder.enable_extension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+    }
+
+    auto instance_building_result = instance_builder.build();
+
+    if (!instance_building_result.has_value()) {
         throw std::runtime_error(std::format(
             "failed to create instance: {}",
-            instance.error().message()
+            instance_building_result.error().message()
         ));
     }
 
-    vkb_instance = instance.value();
+    vkb_instance = instance_building_result.value();
 
     VkSurfaceKHR surface;
 
@@ -116,8 +125,9 @@ void RenderEngine::init(
     auto features1_4= VkPhysicalDeviceVulkan14Features{};
     features1_4.dynamicRenderingLocalRead = true;
 
+
     auto physical_device_selector = vkb::PhysicalDeviceSelector(
-                vkb_instance)
+                vkb_instance, vk_surface)
             .add_required_extensions({
                 VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME,
                 VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME,
@@ -131,18 +141,18 @@ void RenderEngine::init(
             .set_required_features(features)
             .set_required_features_12(features1_2)
             .set_required_features_13(features1_3)
-            .set_required_features_14(features1_4)
-            .set_surface(vk_surface);
+            .set_required_features_14(features1_4);
 
-    auto physical_device = physical_device_selector.select();
+    auto selected_physical_device = physical_device_selector.select();
 
-    if (!physical_device.has_value()) {
+    if (!selected_physical_device.has_value())
+    {
         throw std::runtime_error(std::format(
             "Failed to select physical device: {}",
-            physical_device.error().message()));
+            selected_physical_device.error().message()));
     }
 
-    vkb_physical_device = physical_device.value();
+    vkb_physical_device = selected_physical_device.value();
 
     std::print("Found GPU: {}", vkb_physical_device.name);
     std::flush(std::cout);
@@ -164,6 +174,46 @@ void RenderEngine::init(
     VkQueue queue = vkb_device.get_queue(vkb::QueueType::graphics).value();
 
     vk_queue = vk::Queue(queue);
+    vk::PhysicalDevice physical_device = vkb_physical_device.physical_device;
+
+    std::vector<vk::SurfaceFormatKHR> available_surface_formats = physical_device.getSurfaceFormatsKHR(
+        surface
+    );
+
+    //Searchin for display format with required usage, also rate them according to subjective BEST format declaration
+    vk::SurfaceFormatKHR selected_sc_format;
+    std::uint32_t selected_sc_rating = 0;
+    bool some_sc_format_selected = false;
+
+    for (auto& potential_format : available_surface_formats)
+    {
+        vk::FormatProperties potential_format_properties =
+            physical_device.getFormatProperties(potential_format.format);
+
+        if ((potential_format_properties.optimalTilingFeatures & SWAPCHAIN_REQUIRED_FEATURES) ==
+            SWAPCHAIN_REQUIRED_FEATURES
+            )
+        {
+            std::uint32_t _rating =
+                rate_color_space(potential_format.colorSpace) +
+                rate_display_format(potential_format.format);
+            if (_rating > selected_sc_rating || !some_sc_format_selected)
+            {
+                selected_sc_rating = _rating;
+                selected_sc_format = potential_format;
+            }
+
+            some_sc_format_selected = true;
+        }
+    }
+
+    if (!some_sc_format_selected)
+    {
+        std::println("Failed to find any suitable format");
+        throw std::runtime_error("No suitable swap-chain format");
+    }
+
+    selected_swap_chain_format = selected_sc_format;
 
     init_swap_chain();
     populate_swapchain();

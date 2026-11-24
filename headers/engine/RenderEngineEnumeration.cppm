@@ -8,6 +8,10 @@ module;
 
 export module RenderEngineEnumeration;
 
+#ifdef __linux__
+import std;
+#endif
+
 export namespace RenderEngine {
     enum class RenderTargetChannel: std::uint8_t {
         COLOR = 0x0,

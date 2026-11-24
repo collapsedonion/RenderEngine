@@ -21,6 +21,9 @@ endif()
 find_package(glfw3 3.4 QUIET)
 
 if( NOT glfw3_FOUND )
+
+    MESSAGE("GLFW3 not found locally fetching master from git")
+
     FetchContent_Declare(
             glfw
             GIT_REPOSITORY https://github.com/glfw/glfw.git
@@ -41,6 +44,8 @@ find_package(Vulkan 1.4.350 REQUIRED COMPONENTS SPIRV-Tools)
 
 if( LINUX )
     if( NOT TARGET Vulkan::HppModule )
+        message("Vulkan HPP modules not found, creating target manually")
+
         add_library( Vulkan-HppModule OBJECT )
         add_library( Vulkan::HppModule ALIAS Vulkan-HppModule )
         target_sources( Vulkan-HppModule PUBLIC
@@ -85,6 +90,7 @@ target_sources(
         src/command_encoders.cppm
         src/render_engine_shares.cppm
         src/spirv_tools.cppm
+        src/engine_constants.cppm
         FILE_SET private_headers
         TYPE HEADERS
         FILES
@@ -118,6 +124,7 @@ target_include_directories(
 
 target_link_libraries(
         RenderEngineLib
+        PUBLIC
         GPUOpen::VulkanMemoryAllocator
         spirv-reflect-static
         glfw
@@ -128,15 +135,19 @@ target_link_libraries(
 )
 
 if( LINUX )
+    message("Linking for LINUX")
     target_link_libraries(
             RenderEngineLib
+            PUBLIC
             Vulkan::HppModule
     )
 endif()
 
 if( APPLE )
+    message("Linking for MACOS")
     target_link_libraries(
             RenderEngineLib
+            PUBLIC
             "-framework Cocoa"
             "-framework IOKit"
             "-framework CoreVideo"

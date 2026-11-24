@@ -2,7 +2,10 @@
 // Created by Роман  Тимофеев on 18.08.2026.
 //
 module;
-#include <glfw/glfw3.h>
+
+#ifdef __linux__
+#include <GLFW/glfw3.h>
+#endif
 
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/matrix.hpp>
@@ -12,6 +15,7 @@ module;
 #include <filesystem>
 #include <unordered_set>
 #include <ranges>
+#include <glfw/glfw3.h>
 #endif
 
 #include <spirv_tools.h>

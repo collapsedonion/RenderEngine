@@ -10,6 +10,10 @@
 #include "glm/matrix.hpp"
 #include <glm/ext/matrix_transform.hpp>
 
+#ifdef __linux__
+import std;
+#endif
+
 import RenderManager;
 import resource_lib;
 import RenderEngineEnumeration;
