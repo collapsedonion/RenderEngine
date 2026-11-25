@@ -3,4 +3,4 @@
 .idea
 cmake-build*
 compile_commands.json
-./shaders/compiled/
+shaders/compiled/

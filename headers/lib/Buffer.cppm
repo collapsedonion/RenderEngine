@@ -31,6 +31,8 @@ export namespace RenderEngine
         bool _random_access = false;
         vk::Buffer _buffer = {};
         VmaAllocation _allocation = {};
+
+        //Semaphore that MUST be waited before dispatching work depended on this buffer
         vk::Semaphore* _waiting_semaphore = nullptr;
         vk::DescriptorBufferInfo _set_info = {};
         std::uint64_t _uid = 0;
@@ -114,6 +116,8 @@ export namespace RenderEngine
         vk::WriteDescriptorSet get_descriptor_set_write(
             vk::DescriptorType type
         ) override;
+
+        //return pointer to inner semaphore field
         vk::Semaphore** get_semaphore_ref() override
         {
             return &_waiting_semaphore;

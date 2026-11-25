@@ -53,7 +53,6 @@ export namespace RenderEngine
             bool repeat_v
         );
 
-
         Image();
     public:
         ~Image() final;

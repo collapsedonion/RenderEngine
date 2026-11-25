@@ -64,6 +64,9 @@ export namespace RenderEngine
             bool load_image
         );
 
+        //Begins rendering
+        //Inside records lambda each called render add new pipeline dispatch
+        //When RenderRecorder destroyed all recorded renders will be submited
         static void record(
             std::function<void(RenderRecorder*)> commands
         );

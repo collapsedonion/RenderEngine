@@ -17,6 +17,7 @@ export namespace RenderEngine
     struct RenderObject
     {
         std::shared_ptr<RawBuffer> vertex_buffer;
+        //Sets that will be bounded to pipeline during rendering
         std::span<std::weak_ptr<DescriptorPool::DescriptorSet>> sets;
     };
 }

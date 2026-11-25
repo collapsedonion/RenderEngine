@@ -171,6 +171,8 @@ public:
         std::pair<std::vector<vk::Semaphore>, std::vector<vk::PipelineStageFlags>>
     > get_semaphores();
 
+
+    //For all provided Sets gets it resources and returns vulkan native sets with saving info for future resource sync
     template <std::ranges::input_range I>
         requires std::convertible_to<std::ranges::range_value_t<I>, RenderEngine::DescriptorPool::DescriptorSet*>
     std::vector<vk::DescriptorSet> extractDescriptorSets(
@@ -222,12 +224,14 @@ public:
 
                     break;
                 }
+                //Store pointer to Resource Semaphore so they can be waited later
                 this->needed_semaphores.insert(resource->get_semaphore_ref());
             }
 
             _descriptor_sets.push_back(descriptor_set->get_set());
         }
 
+        //Perform sync and layout transition of used images
         process_images_sync(
             command_buffer,
             images_to_sync
@@ -236,6 +240,7 @@ public:
         return _descriptor_sets;
     }
 
+    //Updates layout inside Image objects so it happens only after work submiting
     void update_image_layouts();
 
     // command_buffers: [0]=primary, [1]=secondary_sync, [2]=secondary_draw
@@ -263,12 +268,14 @@ public:
         begin_info.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit;
         vk::CommandBufferInheritanceInfo inheritance_info{};
         begin_info.pInheritanceInfo = &inheritance_info;
+        //Start sync and render command buffers
         {
             std::lock_guard<std::recursive_mutex> pool_guard(vk_pool_lock);
             command_buffers[1].begin(begin_info);
             command_buffers[2].begin(begin_info);
         }
 
+        //We will render into entire target texture
         vk::RenderingInfo rendering_info{};
         vk::Rect2D rect{};
         rect.offset = vk::Offset2D(0, 0);
@@ -278,6 +285,7 @@ public:
         std::vector<vk::RenderingAttachmentInfo> attachments;
         std::vector<std::pair<RenderEngine::Image*, USAGE_TYPE>> sync_images{};
 
+        //Process and store for syncing target images
         for (RenderEngine::Image* image : target_images)
         {
             sync_images.emplace_back(image, G_RENDER);
@@ -294,6 +302,7 @@ public:
 
         vk::RenderingAttachmentInfo depth_attachment_info{};
 
+        //If we also have Depth buffer we will sync it
         if (depth_image)
         {
             sync_images.emplace_back(depth_image, G_DEPTH);
@@ -305,6 +314,7 @@ public:
             depth_attachment_info.clearValue.depthStencil = vk::ClearDepthStencilValue(1.0, 0);
         }
 
+        //Perform required Barriers and layout transition into primary command buffer so rendering occurs after Layout transition
         process_images_sync(command_buffers[0], sync_images);
 
         rendering_info.pColorAttachments = attachments.data();
@@ -314,6 +324,7 @@ public:
         rendering_info.renderArea = rect;
         rendering_info.layerCount = 1;
 
+        //Now we record rendering into entire screen
         {
             std::lock_guard<std::recursive_mutex> pool_guard(vk_pool_lock);
             command_buffers[2].beginRendering(rendering_info);
@@ -339,12 +350,15 @@ public:
             }
         }
 
+        //Perform rendering for all passed render objects
         for (RenderEngine::RenderObject& render_object : render_objects)
         {
             auto& buffer = render_object.vertex_buffer;
             auto buffer_usage = std::pair{buffer.get(), G_VERTEX};
+            //Record Vertex buffer sync to sync command buffer
             process_buffers_sync(command_buffers[1], std::views::single(buffer_usage));
 
+            //Extract descriptor sets
             std::vector<vk::DescriptorSet> vk_sets = extractDescriptorSets(
                 command_buffers[1],
                 std::views::all(render_object.sets)
@@ -379,6 +393,7 @@ public:
             }
         }
 
+        //Finalise rendering and construct execute sync and render in primary buffer
         {
             std::lock_guard<std::recursive_mutex> pool_guard(vk_pool_lock);
             command_buffers[1].end();
@@ -395,6 +410,7 @@ public:
         RenderEngine::Image* to_image
     );
 
+    //In some cases we want to transition layouts without doing any work in command buffer after
     template <std::ranges::input_range I>
         requires std::convertible_to<std::ranges::range_value_t<I>, std::pair<RenderEngine::Image*, USAGE_TYPE>>
     static vk::Semaphore transfer_images_layout(
@@ -446,9 +462,7 @@ public:
         vk_queue.submit(submit_info, fence);
         vkb_device_lock.unlock();
 
-
         rf.update_image_layouts();
-
 
         std::thread t = std::thread(
             [=](bool wait)
@@ -552,7 +566,7 @@ private:
         }
     }
 
-
+    //Processes Image sync
     template <std::ranges::input_range I>
         requires std::convertible_to<std::ranges::range_value_t<I>, std::pair<RenderEngine::Image*, USAGE_TYPE>>
     void process_images_sync(
@@ -594,6 +608,7 @@ private:
             vk::ImageMemoryBarrier2 barrier = {};
 
             barrier.image = img->get_image();
+            //Old layout and layout stored in image may differ because work was not yet submitted so old layout fetched form stored in frame
             barrier.oldLayout = this->get_image_actual_image_layout(img);
             barrier.newLayout = getImageLayout(image.second);
             barrier.srcAccessMask = getImageAccessBits(barrier.oldLayout);
@@ -605,10 +620,11 @@ private:
             barrier.subresourceRange.layerCount = 1;
             barrier.subresourceRange.levelCount = 1;
             barrier.subresourceRange.aspectMask =
-                img->get_native_format() == vk::Format::eD32Sfloat
+                !vk::isColor(img->get_native_format())
                     ? vk::ImageAspectFlagBits::eDepth
                     : vk::ImageAspectFlagBits::eColor;
 
+            //Store layout that image will be after this sync
             this->used_images[image.first] = {image.second, barrier.newLayout};
 
             barriers.push_back(barrier);

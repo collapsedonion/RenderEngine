@@ -177,6 +177,8 @@ Image::~Image()
 
 void Image::present()
 {
+
+    //Check if this Image is received from SwapCHaine
     if (!_swap_chain)
     {
         return;
@@ -184,6 +186,7 @@ void Image::present()
 
     vk::Device device = vkb_device.device;
 
+    //Perform submit with layout transition to present compatible
     auto semaphore = ResourceFrame::transfer_images_layout(
         std::views::single(std::pair{this, I_PRESENT})
     );
@@ -199,6 +202,8 @@ void Image::present()
 
     vkb_device_lock.lock();
 
+    //try to Present Image, in all cases we should manually free semaphore,
+    //because our present query will not be waited in separate thread as always
     try
     {
         auto result = vk_queue.presentKHR(present_info);

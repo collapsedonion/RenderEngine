@@ -59,11 +59,13 @@ export namespace RenderEngine
                 return _index;
             }
 
+            //Returns all Resources that are bound to this pool
             auto get_bound_resources()
             {
                 return std::views::all(_bound_resources);
             }
 
+            //Waits till all lockers of this pool will unlock it
             void wait()
             {
                 while (true)

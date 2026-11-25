@@ -30,9 +30,11 @@ vk::ImageLayout ResourceFrame::get_image_actual_image_layout(
 {
     if (!this->used_images.contains(pImage))
     {
+        //If it's our first sync return Images layout
         return *pImage->get_layout_ptr();
     }
 
+    //If we already recorded image sync, return stored by it layout
     return this->used_images.at(pImage).second;
 }
 
@@ -119,16 +121,19 @@ std::pair<
 
     for (auto semaphore : this->needed_semaphores)
     {
+        //Check if resource is still used by some work
         if (*semaphore != nullptr && !is_waited(*semaphore))
         {
             free_semaphore(*semaphore);
             semaphores.push_back(**semaphore);
+            //If such we will wait for it
             pipeline_stages.push_back(vk::PipelineStageFlagBits::eAllCommands);
         }
 
         resource_semaphores.push_back(semaphore);
     }
 
+    //Get next semaphore and set it to Resources
     std::pair<vk::Semaphore, bool> new_semaphore = get_next_semaphore(
         resource_semaphores.size(),
         resource_semaphores.data()

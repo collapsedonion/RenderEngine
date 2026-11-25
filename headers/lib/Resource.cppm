@@ -16,6 +16,9 @@ export import std;
 
 export namespace RenderEngine
 {
+
+    //Resource is base class for GPU resources that must be synced before dispatching
+    //Also Resource may be bounded to DescriptorSet
     class Resource
     {
     public:
