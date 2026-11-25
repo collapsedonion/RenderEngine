@@ -53,6 +53,10 @@ void phong_shading_model(
     uint32_t width, height;
     result_texture.GetDimensions(width, height);
 
+    if(id.x >= width || id.y >= height){
+        return;
+    }
+
     float2 uv = float2(float(id.x) / float(width), float(id.y) / float(height));
 
     var li = LIGHT_INFO;

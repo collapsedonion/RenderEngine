@@ -13,14 +13,6 @@ import std;
 #endif
 
 export namespace RenderEngine {
-    enum class RenderTargetChannel: std::uint8_t {
-        COLOR = 0x0,
-        DEPTH = 0x1,
-        WORLD_POSITION = 0x2,
-        WORLD_NORMAL = 0x3,
-        LIGHT_MAP = 0x4,
-        MATERIAL = 0x5,
-    };
 
     enum class ColoringType : std::uint32_t {
         UV_AS_COLOR = 0b0001,

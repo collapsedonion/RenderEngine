@@ -57,7 +57,6 @@ namespace RenderEngine
             return res;
         }
 
-
         operator bool() override
         {
             return _current != _end;

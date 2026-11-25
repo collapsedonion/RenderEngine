@@ -30,6 +30,7 @@ import SceneData;
 import Dispatchers;
 
 using namespace RenderEngine;
+using namespace std::literals;
 
 bool RenderManager::_initialized = false;
 std::shared_ptr<ShaderModule> RenderManager::_geometry_shader_module = {};
@@ -224,6 +225,17 @@ RenderTarget::RenderTarget(
         true,
         true
     );
+
+    constexpr std::meta::info rt_info = ^^RenderTarget;
+    constexpr std::meta::access_context current_context = std::meta::access_context::current();
+    template for (constexpr auto field : std::define_static_array(std::meta::nonstatic_data_members_of(rt_info, current_context)))
+    {
+        if constexpr (std::meta::type_of(field) == ^^std::shared_ptr<Image>)
+        {
+            constexpr auto field_name = std::meta::identifier_of(field);
+            _image_map.emplace(std::format("default.{}", field_name), this->[: field :]);
+        }
+    }
 }
 
 void RenderManager::add_render_target(
@@ -346,12 +358,12 @@ void RenderManager::set_scene_aspect_source(const std::string &name, SceneResolu
 
 void RenderManager::display_render_target(
     const std::string &name,
-    RenderTargetChannel channel_to_present) {
+    const std::string &image_path) {
     if (!_initialized) {
         return;
     }
 
-    if (channel_to_present == RenderTargetChannel::DEPTH) {
+    if (image_path == "default._depth") {
         return;
     }
 
@@ -359,15 +371,20 @@ void RenderManager::display_render_target(
         return;
     }
 
-    auto present_image = Image::get_swapchain_image();
-
     auto &render_target = _render_targets.at(name);
-    auto img = render_target.get_image_by_channel(
-        channel_to_present
+    auto img = render_target.get_image_by_path(
+        image_path
     );
 
+    if (!img.has_value())
+    {
+        return;
+    }
+
+    auto present_image = Image::get_swapchain_image();
+
     ImageToImageInfo iti_info = {
-        .from_image = img,
+        .from_image = *img,
         .to_image = present_image
     };
 

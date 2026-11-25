@@ -175,7 +175,7 @@ int main() {
 
             RenderManager::display_render_target(
                 "main_rt",
-                RenderTargetChannel::LIGHT_MAP
+                "default._light_map"
             );
             return false;
         }

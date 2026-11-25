@@ -43,13 +43,15 @@ namespace RenderEngine {
     inline std::string LP_POSITION_MAP_NAME = "position_map";
     inline std::string LP_MATERIAL_MAP_NAME = "material_map";
 
-    class RenderTarget {
+    export class RenderTarget {
         std::shared_ptr<Image> _color;
         std::shared_ptr<Image> _depth;
         std::shared_ptr<Image> _world_position;
         std::shared_ptr<Image> _world_normals;
         std::shared_ptr<Image> _light_map;
         std::shared_ptr<Image> _material_data;
+
+        std::unordered_map<std::string, std::shared_ptr<Image>> _image_map = {};
 
         std::pair<std::uint32_t, std::uint32_t> _dimensions;
 
@@ -69,6 +71,11 @@ namespace RenderEngine {
             };
 
             return RangedIterator(collection);
+        }
+
+        bool contains_path(const std::string& path)
+        {
+            return _image_map.contains(path);
         }
 
         std::shared_ptr<Image> get_light_map() {
@@ -99,29 +106,21 @@ namespace RenderEngine {
 
         RenderTarget(RenderTarget &&s) = default;
 
-        std::shared_ptr<Image> get_image_by_channel(
-            RenderTargetChannel channel
+        std::optional<std::shared_ptr<Image>> get_image_by_path(
+            const std::string& path
         ) {
-            switch (channel) {
-                case RenderTargetChannel::COLOR:
-                    return _color;
-                case RenderTargetChannel::DEPTH:
-                    return _depth;
-                case RenderTargetChannel::WORLD_POSITION:
-                    return _world_position;
-                case RenderTargetChannel::WORLD_NORMAL:
-                    return _world_normals;
-                case RenderTargetChannel::LIGHT_MAP:
-                    return _light_map;
-                case RenderTargetChannel::MATERIAL:
-                    return _material_data;
+            auto iterator_to_image = _image_map.find(path);
 
+            if (iterator_to_image != _image_map.end())
+            {
+                return {iterator_to_image->second};
             }
+
             return {};
         }
     };
 
-    class Material {
+    export class Material {
         std::shared_ptr<ShaderModule> _shader;
         std::unique_ptr<GrowingDescriptorPool> _my_pool;
 
@@ -143,6 +142,12 @@ namespace RenderEngine {
                 std::tuple<std::string &, Resource *>
             > &> resource
         );
+    };
+
+    export class Shader
+    {
+        std::unordered_map<std::string, std::string> image_resource_mapping;
+        std::shared_ptr<ShaderModule> _shader;
     };
 
     class RenderManager {
@@ -373,7 +378,7 @@ namespace RenderEngine {
 
         static void display_render_target(
             const std::string &name,
-            RenderTargetChannel channel_to_present
+            const std::string& path_to_channel
         );
 
         /**

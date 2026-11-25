@@ -38,6 +38,7 @@ export namespace RenderEngine
                 std::uint32_t,
                 std::pair<Resource*, vk::DescriptorType>
             > _bound_resources;
+            std::atomic<uint64_t> _set_in_use = {0};
 
         public:
             ~DescriptorSet();
@@ -61,6 +62,29 @@ export namespace RenderEngine
             auto get_bound_resources()
             {
                 return std::views::all(_bound_resources);
+            }
+
+            void wait()
+            {
+                while (true)
+                {
+                    auto state = _set_in_use.load();
+                    if (state == 0)
+                    {
+                        break;
+                    }
+                    _set_in_use.wait(state);
+                }
+            }
+
+            void lock_set()
+            {
+                ++_set_in_use;
+            }
+
+            void unlock_set()
+            {
+                --_set_in_use;
             }
 
             friend DescriptorPool;

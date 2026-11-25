@@ -47,6 +47,7 @@ export namespace RenderEngine
     private:
         void* _rf;
         vk::CommandBuffer _main_command_buffer;
+        std::vector<std::weak_ptr<DescriptorPool::DescriptorSet>> _captured_sets;
         std::vector<vk::CommandBuffer> _command_buffers = {};
 
     private:

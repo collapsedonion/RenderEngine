@@ -1,4 +1,5 @@
 project(RenderEngine_Engine)
+add_compile_options(-freflection)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 set(REE_SOURCE "./src/engine/")

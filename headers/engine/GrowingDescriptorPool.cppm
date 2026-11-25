@@ -31,6 +31,13 @@ namespace RenderEngine {
             > _set = {};
 
         private:
+            [[nodiscard]]
+            std::uint64_t get_unique_index() const
+            {
+                std::uint64_t unique_index = static_cast<std::uint64_t>(_pool_id) << 32;
+                return unique_index + _set_index;
+            }
+
             ManagedDescriptorSet() = default;
 
         public:
@@ -67,6 +74,8 @@ namespace RenderEngine {
         > _allocated_pools = {};
         std::shared_mutex _alloc_pool_mutex = {};
 
+        std::unordered_map<std::uint64_t, std::weak_ptr<ManagedDescriptorSet>> _allocated_sets = {};
+
         std::unordered_map<
             std::uint64_t,
             std::vector<std::uint64_t>
@@ -91,6 +100,8 @@ namespace RenderEngine {
             this->_shader_module = shader_module;
             allocate_new_pool();
         }
+
+        ~GrowingDescriptorPool();
 
         std::shared_ptr<ManagedDescriptorSet> allocate_new_set
         (

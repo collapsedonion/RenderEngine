@@ -1,4 +1,5 @@
 project(RenderEngineLIB)
+add_compile_options(-freflection)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if( APPLE AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" )
@@ -54,7 +55,7 @@ if( LINUX )
                 FILES
                 ${Vulkan_INCLUDE_DIR}/vulkan/vulkan.cppm
                 ${Vulkan_INCLUDE_DIR}/vulkan/vulkan_video.cppm)
-        target_compile_features( Vulkan-HppModule PUBLIC cxx_std_23 )
+        target_compile_features( Vulkan-HppModule PUBLIC cxx_std_26 )
         set_target_properties( Vulkan-HppModule PROPERTIES CXX_MODULE_STD ON )
         set_target_properties( Vulkan-HppModule PROPERTIES CMAKE_POSITION_INDEPENDENT_CODE ON)
         target_include_directories( Vulkan-HppModule PUBLIC ${Vulkan_INCLUDE_DIR} )

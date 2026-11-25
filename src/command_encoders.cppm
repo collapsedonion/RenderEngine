@@ -347,7 +347,12 @@ public:
 
             std::vector<vk::DescriptorSet> vk_sets = extractDescriptorSets(
                 command_buffers[1],
-                std::views::all(render_object.sets) | std::views::transform([](std::weak_ptr<RenderEngine::DescriptorPool::DescriptorSet> set){return set.lock().get();})
+                std::views::all(render_object.sets)
+                | std::views::transform(
+                    [](std::weak_ptr<RenderEngine::DescriptorPool::DescriptorSet> set)
+                    {
+                        return set.lock().get();
+                    })
             );
 
             vk::DeviceSize offset = 0;

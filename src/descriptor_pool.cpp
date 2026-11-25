@@ -121,6 +121,7 @@ std::vector<std::shared_ptr<DescriptorPool::DescriptorSet>> DescriptorPool::crea
 
 DescriptorPool::DescriptorSet::~DescriptorSet()
 {
+    this->wait();
     auto pool = _my_pool.lock();
 
     if (!pool)
@@ -164,6 +165,7 @@ void DescriptorPool::DescriptorSet::write_bindings(
         _bound_resources[binding_index] = {resource, type};
     }
 
+    this->wait();
     vkb_device_lock.lock();
     vk::Device device = vkb_device.device;
     device.updateDescriptorSets(
