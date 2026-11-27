@@ -9,6 +9,7 @@ module;
 #endif
 
 #include <glm/matrix.hpp>
+#include <utility>
 
 #include "glm/gtx/io.hpp"
 
@@ -60,6 +61,11 @@ namespace RenderEngine {
             std::uint32_t width,
             std::uint32_t height,
             std::optional<std::pair<std::uint32_t, uint32_t>> separate_light_resolution = {}
+        );
+
+        void add_image_target(
+            const std::string& name,
+            std::pair<uint32_t, uint32_t> resolution
         );
 
         auto get_images() {
@@ -144,13 +150,49 @@ namespace RenderEngine {
         );
     };
 
-    export class Shader
+    export class PostProcShader
     {
-        std::unordered_map<std::string, std::string> image_resource_mapping;
+        static const std::uint32_t GROUP_SIZE_X = 32;
+        static const std::uint32_t GROUP_SIZE_Y = 32;
+        static const std::uint32_t GROUP_SIZE_Z = 1;
+
+        std::unordered_map<std::string, std::string> _image_resource_mapping;
+        std::string _output_image;
         std::shared_ptr<ShaderModule> _shader;
+        std::unique_ptr<GrowingDescriptorPool> _descriptor_pool;
+
+        std::shared_ptr<GrowingDescriptorPool::ManagedDescriptorSet>
+        fill_descriptor_set(
+            RenderTarget& render_target
+        );
+
+    public:
+        PostProcShader(
+            std::shared_ptr<ShaderModule>& module, //module containing postprocess functions
+            std::unordered_map<std::string, std::string> mapping, //Mapping of postprocess inputs
+            std::string  output_image
+        ) :_shader(module), _image_resource_mapping(std::move(mapping)), _output_image(std::move(output_image))
+        {
+            _descriptor_pool = std::make_unique<GrowingDescriptorPool>(
+                _shader, 16
+            );
+        }
+
+        void apply_to_render_target(
+            const std::string& shader_name,
+            RenderTarget& render_target
+        );
     };
 
     class RenderManager {
+    private:
+        struct AdditionalImageTarget
+        {
+            std::string name;
+            std::uint32_t width;
+            std::uint32_t height;
+        };
+
         static bool _initialized;
         static std::shared_ptr<ShaderModule> _geometry_shader_module;
         static std::shared_ptr<ShaderModule> _light_pass_module;
@@ -158,18 +200,30 @@ namespace RenderEngine {
         static std::unordered_set<
             std::string
         > _window_sized_scenes;
+
         static std::unordered_map<
             std::string,
             RenderTarget
         > _render_targets;
+
         static std::unordered_map<
             std::string,
             SceneData
         > _scenes;
+
         static std::unordered_map<
             std::string,
             Material
         > _materials;
+
+        static std::unordered_map<
+            std::string,
+            PostProcShader
+        > _pp_shaders;
+
+        static std::vector<
+            AdditionalImageTarget
+        > _additional_image_targets;
 
 
         static GLFWwindow *_window;
@@ -336,6 +390,12 @@ namespace RenderEngine {
             std::optional<std::pair<std::uint32_t, uint32_t>> separate_light_resolution = {}
         );
 
+        static void add_new_image_target(
+            const std::string &name,
+            std::uint32_t width,
+            std::uint32_t height
+        );
+
         static void render_scene_to_target(
             const std::string &target_name,
             const std::string &scene_name
@@ -437,6 +497,32 @@ namespace RenderEngine {
             );
         }
 
+        static void add_post_proc_shader(
+            const std::string& path_to_module, //module containing postprocess functions
+            const std::string& shader_name,
+            std::unordered_map<std::string, std::string> mapping, //Mapping of postprocess inputs
+            const std::string&  output_image
+        );
+
+        static void apply_post_proc_shader_to_render_target(
+            const std::string& pp_shader_name,
+            const std::string& shader_function_name,
+            const std::string& render_target_name
+        )
+        {
+            if (!_pp_shaders.contains(pp_shader_name) || !_render_targets.contains(render_target_name))
+            {
+                return;
+            }
+
+            auto& rt = _render_targets.at(render_target_name);
+            auto& pp_shader = _pp_shaders.at(pp_shader_name);
+
+            pp_shader.apply_to_render_target(
+                shader_function_name,
+                rt
+            );
+        }
         //loop_body must return true if execution finished
         static void start_loop(
             std::function<bool(double dt)> loop_body

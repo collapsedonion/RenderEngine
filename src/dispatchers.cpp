@@ -2,6 +2,7 @@
 // Created by Onion on 12.08.2026.
 //
 module;
+#include <memory>
 #include <VkBootstrap.h>
 
 #ifdef __APPLE__
@@ -26,7 +27,7 @@ using namespace RenderEngine;
 
 void RenderEngine::dispatch_compute_shader(
     std::shared_ptr<ShaderModule> shader_module,
-    std::string& shader_name,
+    const std::string& shader_name,
     Iterator<DescriptorPool::DescriptorSet*>& sets,
     std::uint32_t group_x,
     std::uint32_t group_y,
@@ -129,7 +130,7 @@ void RenderEngine::dispatch_compute_shader(
 
 void RenderEngine::dispatch_graphics_pipeline(
     std::shared_ptr<ShaderModule> shader_module,
-    std::string& pipeline_name,
+    const std::string& pipeline_name,
     Iterator<Image*>& target_images,
     Iterator<RenderObject>& render_objects,
     std::shared_ptr<Image> depth_image,
@@ -248,9 +249,9 @@ RenderRecorder::~RenderRecorder()
     delete rf;
 }
 
-void RenderRecorder::render(std::shared_ptr<ShaderModule> shader_module, std::string &pipeline_name,
-    Iterator<Image *> &target_images, Iterator<RenderObject> &render_objects, std::shared_ptr<Image> depth_image,
-    bool load_image) {
+void RenderRecorder::render(std::shared_ptr<ShaderModule> shader_module, const std::string& pipeline_name,
+                            Iterator<Image *> &target_images, Iterator<RenderObject> &render_objects, std::shared_ptr<Image> depth_image,
+                            bool load_image) {
 
     vk::Device device = vkb_device.device;
     vk::CommandBufferAllocateInfo allocate_info = {};

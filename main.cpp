@@ -195,7 +195,7 @@ int main()
             target_images,
             ro_it,
             depth_buffer,
-          false
+            false
         );
 
         ImageToImageInfo transfer_info = {

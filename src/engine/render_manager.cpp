@@ -55,25 +55,38 @@ std::unordered_map<
     Material
 > RenderManager::_materials = {};
 
+std::unordered_map<
+            std::string,
+            PostProcShader
+> RenderManager::_pp_shaders = {};
 
-GrowingDescriptorPool *RenderManager::_gdp = nullptr;
-GrowingDescriptorPool *RenderManager::_light_pass_descriptor_pool = nullptr;
+std::vector<
+    RenderManager::AdditionalImageTarget
+> RenderManager::_additional_image_targets = {};
 
-void RenderManager::update_window_size(std::uint32_t width, std::uint32_t height) {
-    for (auto &_scene: _window_sized_scenes) {
+
+GrowingDescriptorPool* RenderManager::_gdp = nullptr;
+GrowingDescriptorPool* RenderManager::_light_pass_descriptor_pool = nullptr;
+
+void RenderManager::update_window_size(std::uint32_t width, std::uint32_t height)
+{
+    for (auto& _scene : _window_sized_scenes)
+    {
         _scenes.at(_scene).set_aspect(width, height, true);
     }
 }
 
-GLFWwindow *RenderManager::_window = nullptr;
+GLFWwindow* RenderManager::_window = nullptr;
 
-void window_resize_callback(GLFWwindow *window, int width, int height);
+void window_resize_callback(GLFWwindow* window, int width, int height);
 
 void RenderManager::init(
-    const std::filesystem::path &shader_code_path,
-    const std::filesystem::path &lp_code_path
-    ) {
-    if (_initialized) {
+    const std::filesystem::path& shader_code_path,
+    const std::filesystem::path& lp_code_path
+)
+{
+    if (_initialized)
+    {
         return;
     }
 
@@ -137,10 +150,34 @@ void RenderManager::init(
     glfwSetWindowSizeCallback(_window, &window_resize_callback);
 }
 
+void RenderManager::add_post_proc_shader(const std::string& path_to_module, const std::string& shader_name,
+    std::unordered_map<std::string, std::string> mapping, const std::string& output_image)
+{
+    if (_pp_shaders.contains(shader_name))
+    {
+        return;
+    }
+
+    auto spv_module = re_load_spirv_code(
+        path_to_module.c_str()
+    );
+
+    auto module = ShaderModule::create(
+        spv_module
+    );
+
+    _pp_shaders.emplace(
+        shader_name,
+        PostProcShader(module, mapping, output_image)
+    );
+}
+
 void RenderManager::start_loop(
     std::function<bool(double dt)> loop_body
-) {
-    if (!_initialized) {
+)
+{
+    if (!_initialized)
+    {
         return;
     }
 
@@ -152,12 +189,13 @@ void RenderManager::start_loop(
         !glfwWindowShouldClose(_window)
         &&
         !app_finished
-    ) {
+    )
+    {
         glfwPollEvents();
         auto time_point_now = std::chrono::high_resolution_clock::now();
         auto delta = time_point_now - previous_time_point;
         double delta_time =
-                std::chrono::duration_cast<std::chrono::duration<double> >(delta).count();
+            std::chrono::duration_cast<std::chrono::duration<double>>(delta).count();
 
         app_finished = loop_body(delta_time);
 
@@ -169,7 +207,8 @@ RenderTarget::RenderTarget(
     std::uint32_t width,
     std::uint32_t height,
     std::optional<std::pair<std::uint32_t, uint32_t>> separate_light_resolution
-    ) {
+)
+{
     this->_dimensions = {width, height};
 
     this->_color = Image::create(
@@ -228,27 +267,50 @@ RenderTarget::RenderTarget(
 
     constexpr std::meta::info rt_info = ^^RenderTarget;
     constexpr std::meta::access_context current_context = std::meta::access_context::current();
-    template for (constexpr auto field : std::define_static_array(std::meta::nonstatic_data_members_of(rt_info, current_context)))
+    template for (constexpr auto field : std::define_static_array(
+        std::meta::nonstatic_data_members_of(rt_info, current_context)))
     {
         if constexpr (std::meta::type_of(field) == ^^std::shared_ptr<Image>)
         {
             constexpr auto field_name = std::meta::identifier_of(field);
-            _image_map.emplace(std::format("default.{}", field_name), this->[: field :]);
+            _image_map.emplace(std::format("default.{}", field_name), this->[:field:]);
         }
     }
 }
 
-void RenderManager::add_render_target(
-    const std::string &name,
-    std::uint32_t width,
-    std::uint32_t height,
-    std::optional<std::pair<std::uint32_t, uint32_t>> separate_light_resolution
-) {
-    if (!_initialized) {
+void RenderTarget::add_image_target(const std::string& name, std::pair<uint32_t, uint32_t> resolution)
+{
+    if (this->_image_map.contains(name))
+    {
         return;
     }
 
-    if (_render_targets.contains(name)) {
+    auto new_image_target = Image::create(
+        resolution.first,
+        resolution.second,
+        RE_IMAGE_FORMAT_FLOAT4,
+        true,
+        true,
+        true
+    );
+
+    this->_image_map.emplace(name, new_image_target);
+}
+
+void RenderManager::add_render_target(
+    const std::string& name,
+    std::uint32_t width,
+    std::uint32_t height,
+    std::optional<std::pair<std::uint32_t, uint32_t>> separate_light_resolution
+)
+{
+    if (!_initialized)
+    {
+        return;
+    }
+
+    if (_render_targets.contains(name))
+    {
         return;
     }
 
@@ -258,14 +320,45 @@ void RenderManager::add_render_target(
             RenderTarget(width, height, separate_light_resolution)
         }
     );
+
+    auto& new_rt = _render_targets.at(name);
+
+    for (auto& additional_image : _additional_image_targets)
+    {
+        new_rt.add_image_target(additional_image.name, {
+                                    additional_image.width,
+                                    additional_image.height
+                                });
+    }
 }
 
-void RenderManager::render_scene_to_target(const std::string &name, const std::string &scene_name) {
-    if (!_initialized || !_scenes.contains(scene_name) || !_render_targets.contains(name)) {
+void RenderManager::add_new_image_target(const std::string& name, std::uint32_t width, std::uint32_t height)
+{
+    _additional_image_targets.push_back(
+        AdditionalImageTarget{
+            .name = name,
+            .width = width,
+            .height = height
+        }
+    );
+
+    for (auto& [_, rt] : _render_targets)
+    {
+        rt.add_image_target(
+            name,
+            {width, height}
+        );
+    }
+}
+
+void RenderManager::render_scene_to_target(const std::string& name, const std::string& scene_name)
+{
+    if (!_initialized || !_scenes.contains(scene_name) || !_render_targets.contains(name))
+    {
         return;
     }
 
-    auto &_render_target = _render_targets.at(name);
+    auto& _render_target = _render_targets.at(name);
     auto dimensions = _render_target.get_dimensions();
     auto _render_objects = _scenes.at(scene_name).get_render_objects(
         dimensions.first,
@@ -284,8 +377,10 @@ void RenderManager::render_scene_to_target(const std::string &name, const std::s
     );
 }
 
-void RenderManager::bake_light_to_target(const std::string &target_name, const std::string &scene_name) {
-    if (!_initialized || !_scenes.contains(scene_name) || !_render_targets.contains(target_name)) {
+void RenderManager::bake_light_to_target(const std::string& target_name, const std::string& scene_name)
+{
+    if (!_initialized || !_scenes.contains(scene_name) || !_render_targets.contains(target_name))
+    {
         return;
     }
 
@@ -328,24 +423,32 @@ void RenderManager::bake_light_to_target(const std::string &target_name, const s
     );
 }
 
-void RenderManager::set_scene_fov(const std::string &name, float fov) {
-    if (!_initialized || _scenes.contains(name)) {
+void RenderManager::set_scene_fov(const std::string& name, float fov)
+{
+    if (!_initialized || _scenes.contains(name))
+    {
         return;
     }
 
     _scenes.at(name).set_fov(fov);
 }
 
-void RenderManager::set_scene_aspect_source(const std::string &name, SceneResolutionSource source) {
-    if (!_scenes.contains(name)) {
+void RenderManager::set_scene_aspect_source(const std::string& name, SceneResolutionSource source)
+{
+    if (!_scenes.contains(name))
+    {
         return;
     }
 
-    if (source != SceneResolutionSource::WINDOW) {
-        if (_window_sized_scenes.contains(name)) {
+    if (source != SceneResolutionSource::WINDOW)
+    {
+        if (_window_sized_scenes.contains(name))
+        {
             _window_sized_scenes.erase(name);
         }
-    } else {
+    }
+    else
+    {
         _window_sized_scenes.insert(name);
         int width, height;
         glfwGetWindowSize(_window, &width, &height);
@@ -357,21 +460,25 @@ void RenderManager::set_scene_aspect_source(const std::string &name, SceneResolu
 }
 
 void RenderManager::display_render_target(
-    const std::string &name,
-    const std::string &image_path) {
-    if (!_initialized) {
+    const std::string& name,
+    const std::string& image_path)
+{
+    if (!_initialized)
+    {
         return;
     }
 
-    if (image_path == "default._depth") {
+    if (image_path == "default._depth")
+    {
         return;
     }
 
-    if (!_render_targets.contains(name)) {
+    if (!_render_targets.contains(name))
+    {
         return;
     }
 
-    auto &render_target = _render_targets.at(name);
+    auto& render_target = _render_targets.at(name);
     auto img = render_target.get_image_by_path(
         image_path
     );
@@ -399,7 +506,8 @@ void RenderManager::display_render_target(
     present_image->present();
 }
 
-void RenderManager::add_material(const std::string &path_to_material, const std::string &material_name) {
+void RenderManager::add_material(const std::string& path_to_material, const std::string& material_name)
+{
     auto spv_module = re_load_spirv_code(
         path_to_material.c_str()
     );
@@ -416,8 +524,10 @@ void RenderManager::add_material(const std::string &path_to_material, const std:
     });
 }
 
-void RenderManager::add_scene(const std::string &name) {
-    if (!_initialized || _scenes.contains(name)) {
+void RenderManager::add_scene(const std::string& name)
+{
+    if (!_initialized || _scenes.contains(name))
+    {
         return;
     }
 
@@ -430,27 +540,33 @@ void RenderManager::add_scene(const std::string &name) {
     });
 }
 
-void RenderManager::remove_scene(const std::string &name) {
-    if (!_initialized || !_scenes.contains(name)) {
+void RenderManager::remove_scene(const std::string& name)
+{
+    if (!_initialized || !_scenes.contains(name))
+    {
         return;
     }
 
     wait_device_free();
-    if (_window_sized_scenes.contains(name)) {
+    if (_window_sized_scenes.contains(name))
+    {
         _window_sized_scenes.erase(name);
     }
 
     _scenes.erase(name);
 }
 
-void RenderManager::stop() {
-    if (!_initialized) {
+void RenderManager::stop()
+{
+    if (!_initialized)
+    {
         return;
     }
 
     RenderEngine::wait_device_free();
 
     _materials.clear();
+    _pp_shaders.clear();
 
     _scenes.clear();
 
@@ -469,18 +585,21 @@ void RenderManager::stop() {
     glfwTerminate();
 }
 
-void window_resize_callback(GLFWwindow *window, int width, int height) {
+void window_resize_callback(GLFWwindow* window, int width, int height)
+{
     RenderManager::update_window_size(width, height);
 }
 
 std::shared_ptr<Image> Material::compute_to_image(
     std::uint32_t width,
     std::uint32_t height,
-    const std::string &shader_name,
-    std::optional<Iterator<std::tuple<std::string &, Resource *>> &>resource) {
+    const std::string& shader_name,
+    std::optional<Iterator<std::tuple<std::string&, Resource*>>&> resource)
+{
     if (!_shader->contains_compute_pipeline(
         shader_name
-    )) {
+    ))
+    {
         return {};
     }
 
@@ -488,7 +607,8 @@ std::shared_ptr<Image> Material::compute_to_image(
         0
     );
 
-    if (resource.has_value()) {
+    if (resource.has_value())
+    {
         my_set->get_set()->write_bindings(
             resource.value()
         );
@@ -504,7 +624,7 @@ std::shared_ptr<Image> Material::compute_to_image(
 
     auto output_image = RangedIterator(
         std::views::single(
-            std::tuple<std::string&, Resource *>{
+            std::tuple<std::string&, Resource*>{
                 MATERIAL_OUTPUT_NAME,
                 _buffered_image.get()
             }
@@ -523,7 +643,7 @@ std::shared_ptr<Image> Material::compute_to_image(
 
     dispatch_compute_shader(
         _shader,
-        const_cast<std::string &>(shader_name),
+        const_cast<std::string&>(shader_name),
         it,
         std::ceil((float)width / 32),
         std::ceil((float)height / 32),
@@ -545,7 +665,8 @@ std::shared_ptr<Image> Material::compute_to_image(
 
     transfer_image_to_image(
         img_it,
-        [=]() {
+        [=]()
+        {
             auto _bi = _buffered_image;
             _bi.reset();
             auto _set = my_set;
@@ -554,4 +675,70 @@ std::shared_ptr<Image> Material::compute_to_image(
     );
 
     return _resulting_image;
+}
+
+std::shared_ptr<GrowingDescriptorPool::ManagedDescriptorSet> PostProcShader::fill_descriptor_set(RenderTarget& render_target)
+{
+    auto new_descriptor_set = _descriptor_pool->allocate_new_set(0);
+
+    std::vector<std::tuple<std::string&, Resource*>> image_bindings = {};
+
+    for (auto& [image_path, image_target] : this->_image_resource_mapping)
+    {
+        auto image = render_target.get_image_by_path(image_path);
+
+        if (!image.has_value())
+        {
+            continue;
+        }
+
+        std::tuple<std::string&, Resource*> new_bind = {
+            image_target,
+            image.value().get()
+        };
+
+        image_bindings.emplace_back(new_bind);
+    }
+
+    auto output = render_target.get_image_by_path(this->_output_image);
+
+    std::string binding = "output";
+    if (output.has_value())
+    {
+        image_bindings.emplace_back(
+            binding,
+            output.value().get()
+        );
+    }
+
+    auto new_iterator = RangedIterator(std::views::all(image_bindings));
+
+    new_descriptor_set->get_set()->write_bindings(
+        new_iterator
+    );
+
+    return new_descriptor_set;
+}
+
+void PostProcShader::apply_to_render_target(const std::string& shader_name, RenderTarget& render_target)
+{
+    auto resource_set = this->fill_descriptor_set(
+        render_target
+    );
+
+    auto set_it = RangedIterator(
+        std::views::single(resource_set->get_set().get())
+    );
+
+    auto target_image_dimensions =
+        render_target.get_image_by_path(this->_output_image).value()->get_extent();
+
+    RenderEngine::dispatch_compute_shader(
+        this->_shader,
+        shader_name,
+        set_it,
+        std::ceil((float)target_image_dimensions.first / GROUP_SIZE_X),
+        std::ceil((float)target_image_dimensions.second / GROUP_SIZE_Y),
+        GROUP_SIZE_Z
+    );
 }

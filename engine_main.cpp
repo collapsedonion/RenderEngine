@@ -26,9 +26,25 @@ int main() {
         "../shaders/compiled/engine_light_pass.spv"
     );
 
+    RenderManager::add_new_image_target(
+        "composer.output",
+        1920,
+        1080
+    );
+
     RenderManager::add_material(
         "../shaders/compiled/engine_default_materials.spv",
         "DEFAULT"
+    );
+
+    RenderManager::add_post_proc_shader(
+        "../shaders/compiled/engine_composers.spv",
+        "COMPOSERS",
+        {
+            {"default._light_map", "light"},
+            {"default._color", "color"}
+        },
+        "composer.output"
     );
 
     auto gradient = RenderManager::compute_material(
@@ -173,9 +189,15 @@ int main() {
                 "main_scene"
             );
 
+            RenderManager::apply_post_proc_shader_to_render_target(
+                "COMPOSERS",
+                "light_and_color",
+                "main_rt"
+            );
+
             RenderManager::display_render_target(
                 "main_rt",
-                "default._light_map"
+                "composer.output"
             );
             return false;
         }

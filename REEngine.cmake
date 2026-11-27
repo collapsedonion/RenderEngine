@@ -61,7 +61,7 @@ target_link_libraries(
         glm::glm
 )
 
-set(SHADERS engine_default_materials engine_geometry_pass engine_light_pass)
+set(SHADERS engine_default_materials engine_geometry_pass engine_light_pass engine_composers)
 
 foreach(SHADER ${SHADERS})
     message("Generating shader compilation")

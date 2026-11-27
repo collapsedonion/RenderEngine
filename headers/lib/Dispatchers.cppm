@@ -27,7 +27,7 @@ export namespace RenderEngine
 
     void dispatch_compute_shader(
         std::shared_ptr<ShaderModule> shader_module,
-        std::string& shader_name,
+        const std::string& shader_name,
         Iterator<DescriptorPool::DescriptorSet*>& sets,
         std::uint32_t group_x,
         std::uint32_t group_y,
@@ -36,7 +36,7 @@ export namespace RenderEngine
 
     void dispatch_graphics_pipeline(
         std::shared_ptr<ShaderModule> shader_module,
-        std::string& pipeline_name,
+        const std::string& pipeline_name,
         Iterator<Image*>& target_images,
         Iterator<RenderObject>& render_objects,
         std::shared_ptr<Image> depth_image,
@@ -57,7 +57,7 @@ export namespace RenderEngine
     public:
         void render(
             std::shared_ptr<ShaderModule> shader_module,
-            std::string& pipeline_name,
+            const std::string& pipeline_name,
             Iterator<Image*>& target_images,
             Iterator<RenderObject>& render_objects,
             std::shared_ptr<Image> depth_image,

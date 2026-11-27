@@ -87,6 +87,7 @@ export namespace RenderEngine
             void unlock_set()
             {
                 --_set_in_use;
+                _set_in_use.notify_all();
             }
 
             friend DescriptorPool;
