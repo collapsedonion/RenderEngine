@@ -21,6 +21,7 @@ module;
 #include <utility>
 #include <vector>
 #include <vulkan/vulkan.hpp>
+#include <vulkan/vulkan_format_traits.hpp>
 #endif
 
 export module command_encoders;

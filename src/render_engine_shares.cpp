@@ -9,6 +9,7 @@ module;
 
 #ifdef __APPLE__
 #include <vulkan/vulkan.hpp>
+#include <vulkan/vulkan_format_traits.hpp>
 #endif
 
 module render_engine_shares;

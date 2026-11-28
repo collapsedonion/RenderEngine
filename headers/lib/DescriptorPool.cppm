@@ -10,6 +10,7 @@ module;
 #include <vulkan/vulkan.hpp>
 #include <unordered_map>
 #include <ranges>
+#include <atomic>
 #endif
 
 export module DescriptorPool;

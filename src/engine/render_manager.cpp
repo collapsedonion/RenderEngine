@@ -15,6 +15,7 @@ module;
 #include <filesystem>
 #include <unordered_set>
 #include <ranges>
+#include <meta>
 #include <glfw/glfw3.h>
 #endif
 

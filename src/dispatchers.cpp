@@ -7,7 +7,7 @@ module;
 
 #ifdef __APPLE__
 #include <cinttypes>
-#include <memory>
+#include <ranges>
 #include <coroutine>
 #include <vulkan/vulkan.hpp>
 #include <thread>
