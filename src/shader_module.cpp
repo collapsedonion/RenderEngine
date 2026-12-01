@@ -5,6 +5,8 @@
 module;
 
 #include <re_typedefs.h>
+
+#include "bits/simd_details.h"
 #define EXPORT_RE extern "C"
 
 #if defined(__APPLE__)
@@ -366,6 +368,18 @@ void ShaderModule::register_render_pipeline (
         _graphics_pipelines[graphics_pipeline_name].bytes_per_vertex;
 
     return RawBuffer::create(buffer_size);
+}
+
+std::vector<std::string> ShaderModule::enumerate_compute_pipelines()
+{
+    auto names = std::views::all(this->_compute_pipelines) | std::views::transform(
+        [](auto ppl)
+        {
+           return ppl.first;
+        }
+    );
+
+    return std::ranges::to<std::vector<std::string>>(names);
 }
 
 ShaderModule::~ShaderModule()

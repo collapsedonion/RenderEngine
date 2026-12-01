@@ -750,3 +750,20 @@ void PostProcShader::apply_to_render_target(const std::string& shader_name, Rend
         GROUP_SIZE_Z
     );
 }
+
+void PostProcShader::apply_to_render_target(RenderTarget& render_target)
+{
+    auto existing_pipelines = this->_shader->enumerate_compute_pipelines();
+
+    if (existing_pipelines.size() != 1)
+    {
+        return;
+    }
+
+    const std::string& name = existing_pipelines[0];
+
+    this->apply_to_render_target(
+        name,
+        render_target
+    );
+}

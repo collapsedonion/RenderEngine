@@ -182,6 +182,11 @@ namespace RenderEngine {
             const std::string& shader_name,
             RenderTarget& render_target
         );
+
+        //If module contains only one compute shader calls it without name
+        void apply_to_render_target(
+           RenderTarget& render_target
+       );
     };
 
     class RenderManager {
@@ -503,6 +508,35 @@ namespace RenderEngine {
             std::unordered_map<std::string, std::string> mapping, //Mapping of postprocess inputs
             const std::string&  output_image
         );
+
+        static void remove_post_proc_shader(
+            const std::string& shader_name
+        )
+        {
+            if (_pp_shaders.contains(shader_name))
+            {
+                _pp_shaders.erase(shader_name);
+            }
+        }
+
+
+        static void apply_post_proc_shader_to_render_target(
+            const std::string& pp_shader_name,
+            const std::string& render_target_name
+        )
+        {
+            if (!_pp_shaders.contains(pp_shader_name) || !_render_targets.contains(render_target_name))
+            {
+                return;
+            }
+
+            auto& rt = _render_targets.at(render_target_name);
+            auto& pp_shader = _pp_shaders.at(pp_shader_name);
+
+            pp_shader.apply_to_render_target(
+                rt
+            );
+        }
 
         static void apply_post_proc_shader_to_render_target(
             const std::string& pp_shader_name,

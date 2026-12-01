@@ -106,6 +106,9 @@ export namespace RenderEngine
         );
 
         [[nodiscard]]
+        std::vector<std::string> enumerate_compute_pipelines();
+
+        [[nodiscard]]
         bool contains_compute_pipeline(
             const std::string& name
         ) const {

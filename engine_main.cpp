@@ -209,7 +209,6 @@ int main() {
             {
                 RenderManager::apply_post_proc_shader_to_render_target(
                     "GAMMA_CORRECT",
-                    "gamma_correct",
                     "main_rt"
                 );
             }
