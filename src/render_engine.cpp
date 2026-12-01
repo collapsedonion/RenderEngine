@@ -62,12 +62,16 @@ inline void init_command_pool() {
     vk_render_command_pool = command_pool;
 }
 
+bool RenderEngine::gamma_correction_required()
+{
+    return selected_sc_gamma_corrected;
+}
+
 void RenderEngine::init(
     GLFWwindow *window
 ) {
     uint32_t glfw_extension_count;
     const char **glfw_extensions = glfwGetRequiredInstanceExtensions(&glfw_extension_count);
-
 
     auto instance_builder =
             vkb::InstanceBuilder()
@@ -77,12 +81,6 @@ void RenderEngine::init(
             .enable_validation_layers();
 
     vkb::SystemInfo system_info = vkb::SystemInfo::get_system_info().value();
-
-    if (system_info.is_extension_available(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME))
-    {
-        enabled_additional_extensions.extended_color_space = true;
-        instance_builder.enable_extension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
-    }
 
     auto instance_building_result = instance_builder.build();
 
@@ -105,10 +103,18 @@ void RenderEngine::init(
     );
 
     if (result != VK_SUCCESS) {
-        throw std::runtime_error("Failed to create surface");
+        const char* err_text;
+        glfwGetError(&err_text);
+        throw std::runtime_error(std::format("Failed to create surface {}", err_text));
     }
 
     vk_surface = vk::SurfaceKHR(surface);
+
+    if (system_info.is_extension_available(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME))
+    {
+        enabled_additional_extensions.extended_color_space = true;
+        instance_builder.enable_extension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+    }
 
     auto features = VkPhysicalDeviceFeatures{};
     features.shaderInt64 = true;
@@ -124,7 +130,6 @@ void RenderEngine::init(
 
     auto features1_4= VkPhysicalDeviceVulkan14Features{};
     features1_4.dynamicRenderingLocalRead = true;
-
 
     auto physical_device_selector = vkb::PhysicalDeviceSelector(
                 vkb_instance, vk_surface)
@@ -154,8 +159,7 @@ void RenderEngine::init(
 
     vkb_physical_device = selected_physical_device.value();
 
-    std::print("Found GPU: {}", vkb_physical_device.name);
-    std::flush(std::cout);
+    std::println("Found GPU: {}", vkb_physical_device.name);
 
     auto device = vkb::DeviceBuilder(
         vkb_physical_device
@@ -214,6 +218,15 @@ void RenderEngine::init(
     }
 
     selected_swap_chain_format = selected_sc_format;
+
+    std::println(
+        "Selected swap-chain format: {}\nWith color space: {}",
+        to_string(selected_swap_chain_format.format),
+        to_string(selected_swap_chain_format.colorSpace)
+    );
+
+    //Set flag if renderer should gamma correct
+    selected_sc_gamma_corrected = to_string(selected_sc_format.format).contains("Srgb") || to_string(selected_sc_format.colorSpace).contains("Nonlinear");
 
     init_swap_chain();
     populate_swapchain();

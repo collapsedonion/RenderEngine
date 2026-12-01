@@ -64,7 +64,7 @@ void phong_shading_model(
     LightSource** p_light_source =
     reinterpret<LightSource**>(li.p_ls);
 
-    float4 resulting_light = float4(0,0,0,1.0);
+    float4 resulting_light = float4(0.0,0.0,0.0,1.0);
 
     float3 my_normal = normal_map.Sample(uv).xyz;
     float3 my_position = position_map.Sample(uv).xyz;
@@ -95,8 +95,14 @@ void phong_shading_model(
         resulting_light += lc * (diffuse_component + specular_component);
     }
 
+    float4 res = float4(li.ambient_color, 1.0) * k_s.ambient + resulting_light;
+
+    if(!all(isfinite(res))){
+        res = float4(0.0, 0.0, 0.0, 1.0);
+    }
+
     result_texture.Store(
         id.xy,
-        float4(li.ambient_color, 1.0) * k_s.ambient + resulting_light
+        res
     );
 }

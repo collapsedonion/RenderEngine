@@ -93,7 +93,14 @@ void RenderManager::init(
 
     _initialized = true;
 
-    glfwInit();
+    //glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+
+    if (!glfwInit())
+    {
+        const char* err;
+        glfwGetError(&err);
+        throw std::runtime_error(std::format("Failed to init GLFW: {}", err));
+    }
     glfwInitVulkanLoader(vkGetInstanceProcAddr);
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 

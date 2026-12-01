@@ -22,6 +22,7 @@ export namespace RenderEngine
      */
     void init(GLFWwindow* window);
 
+    bool gamma_correction_required();
 
     /**
      * After using libraries functionality all resources must be freed.

@@ -16,6 +16,7 @@ import std;
 
 import RenderManager;
 import resource_lib;
+import render_engine;
 import RenderEngineEnumeration;
 
 using namespace RenderEngine;
@@ -43,6 +44,15 @@ int main() {
         {
             {"default._light_map", "light"},
             {"default._color", "color"}
+        },
+        "composer.output"
+    );
+
+    RenderManager::add_post_proc_shader(
+        "../shaders/compiled/engine_gamma_correct.spv",
+        "GAMMA_CORRECT",
+        {
+            {"composer.output", "input"}
         },
         "composer.output"
     );
@@ -194,6 +204,15 @@ int main() {
                 "light_and_color",
                 "main_rt"
             );
+
+            if (RenderEngine::gamma_correction_required())
+            {
+                RenderManager::apply_post_proc_shader_to_render_target(
+                    "GAMMA_CORRECT",
+                    "gamma_correct",
+                    "main_rt"
+                );
+            }
 
             RenderManager::display_render_target(
                 "main_rt",
