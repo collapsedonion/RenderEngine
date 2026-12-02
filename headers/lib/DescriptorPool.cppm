@@ -45,7 +45,7 @@ export namespace RenderEngine
             ~DescriptorSet();
 
             void write_bindings(
-                Iterator<std::tuple<std::string&, Resource*>>& resources
+                Iterator<std::tuple<const std::string&, Resource*>>& resources
             );
 
             [[nodiscard]]

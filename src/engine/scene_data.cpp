@@ -276,7 +276,7 @@ void SceneData::add_render_object(
     new_object._object.sets = new_object._sets;
 
     auto it = RangedIterator(
-        std::array<std::tuple<std::string &, Resource *>, 2>
+        std::array<std::tuple<const std::string &, Resource *>, 2>
         {
             std::tuple<std::string &, Resource *>{
                 GP_POSITION_MATRIX_NAME,
@@ -307,7 +307,7 @@ void SceneData::set_object_texture(const std::string &object_name, const std::sh
 
     auto it = RangedIterator(
         std::views::single(
-            std::tuple<std::string&, Resource *>{
+            std::tuple<const std::string&, Resource *>{
                 GP_TEXTURE_NAME,
                 texture_name.get()
             }

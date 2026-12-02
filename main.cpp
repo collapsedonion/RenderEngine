@@ -30,7 +30,7 @@ import Transporters;
 import Dispatchers;
 import dynamic_dispatchable_iterator;
 
-const std::string json_path = "resources.json";
+const std::string json_path = "../resources.json";
 
 const uint32_t teapot_count = 100;
 const uint32_t teapot_per_row = 5;
@@ -58,7 +58,7 @@ int main()
     ResourceLib::init_resource_manager();
 
     auto* shader_code = re_load_spirv_code(
-        "shaders/compiled/shaders.spv"
+        "../shaders/compiled/shaders.spv"
     );
 
     auto module = ShaderModule::create(shader_code);
@@ -106,7 +106,7 @@ int main()
     );
 
     auto teapot_vertex_buffer = ResourceLib::get_loaded_mesh("teapot_model_0");
-    auto resources = std::vector<std::tuple<std::string&, Resource*>>{
+    auto resources = std::vector<std::tuple<const std::string&, Resource*>>{
         {sampled_texture_name, brick_wall_texture.get()},
         {matrix_buffer_name, nullptr}
     };
@@ -129,7 +129,7 @@ int main()
         teapot_rotation_directions[i] = glm::vec3((float)rand() / (float)RAND_MAX, (float)rand() / (float)RAND_MAX,
                                                   (float)rand() / (float)RAND_MAX);
 
-        resources.at(1) = {matrix_buffer_name, teapot_position_matricies[i].get()};
+        get<1>(resources[1]) = teapot_position_matricies[i].get();
         auto bindings = RangedIterator(std::views::all(resources));
         teapot_resources_sets[i]->write_bindings(
             bindings

@@ -140,7 +140,7 @@ DescriptorPool::DescriptorSet::~DescriptorSet()
 }
 
 void DescriptorPool::DescriptorSet::write_bindings(
-    Iterator<std::tuple<std::string&, Resource*>>& resources
+    Iterator<std::tuple<const std::string&, Resource*>>& resources
 )
 {
     std::vector<vk::WriteDescriptorSet> set_writes;

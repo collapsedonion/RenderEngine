@@ -82,6 +82,12 @@ void RenderEngine::init(
 
     vkb::SystemInfo system_info = vkb::SystemInfo::get_system_info().value();
 
+    if (system_info.is_extension_available(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME))
+    {
+        enabled_additional_extensions.extended_color_space = true;
+        instance_builder.enable_extension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+    }
+
     auto instance_building_result = instance_builder.build();
 
     if (!instance_building_result.has_value()) {
@@ -109,12 +115,6 @@ void RenderEngine::init(
     }
 
     vk_surface = vk::SurfaceKHR(surface);
-
-    if (system_info.is_extension_available(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME))
-    {
-        enabled_additional_extensions.extended_color_space = true;
-        instance_builder.enable_extension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
-    }
 
     auto features = VkPhysicalDeviceFeatures{};
     features.shaderInt64 = true;

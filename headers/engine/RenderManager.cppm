@@ -23,8 +23,12 @@ module;
 #endif
 
 export module RenderManager;
+
+import RenderTarget;
+import PostProcShader;
+import Material;
+
 import ShaderModule;
-import Image;
 import Buffer;
 import RenderEngineEnumeration;
 import GrowingDescriptorPool;
@@ -36,161 +40,14 @@ import Resource;
 namespace RenderEngine {
     export class RenderManager;
 
-    inline std::string GEOMETRY_PASS_NAME = "ENGINE_GEOMETRY";
-    inline std::string MATERIAL_OUTPUT_NAME = "material_output";
+    inline const std::string GEOMETRY_PASS_NAME = "ENGINE_GEOMETRY";
 
-    inline std::string LP_RESULT_NAME = "result_texture";
-    inline std::string LP_NORMAL_MAP_NAME = "normal_map";
-    inline std::string LP_POSITION_MAP_NAME = "position_map";
-    inline std::string LP_MATERIAL_MAP_NAME = "material_map";
-
-    export class RenderTarget {
-        std::shared_ptr<Image> _color;
-        std::shared_ptr<Image> _depth;
-        std::shared_ptr<Image> _world_position;
-        std::shared_ptr<Image> _world_normals;
-        std::shared_ptr<Image> _light_map;
-        std::shared_ptr<Image> _material_data;
-
-        std::unordered_map<std::string, std::shared_ptr<Image>> _image_map = {};
-
-        std::pair<std::uint32_t, std::uint32_t> _dimensions;
-
-    public:
-        RenderTarget(
-            std::uint32_t width,
-            std::uint32_t height,
-            std::optional<std::pair<std::uint32_t, uint32_t>> separate_light_resolution = {}
-        );
-
-        void add_image_target(
-            const std::string& name,
-            std::pair<uint32_t, uint32_t> resolution
-        );
-
-        auto get_images() {
-            auto collection = std::array<Image *, 4>{
-                _color.get(),
-                _world_position.get(),
-                _world_normals.get(),
-                _material_data.get()
-            };
-
-            return RangedIterator(collection);
-        }
-
-        bool contains_path(const std::string& path)
-        {
-            return _image_map.contains(path);
-        }
-
-        std::shared_ptr<Image> get_light_map() {
-            return _light_map;
-        }
-
-        std::shared_ptr<Image> get_world_position() {
-            return _world_position;
-        }
-
-        std::shared_ptr<Image> get_world_normals() {
-            return _world_normals;
-        }
-
-        auto get_dimensions() {
-            return _dimensions;
-        }
-
-        std::shared_ptr<Image> get_depth_image() {
-            return _depth;
-        }
-
-        std::shared_ptr<Image> get_material_data() {
-            return _material_data;
-        }
-
-        RenderTarget(RenderTarget &s) = default;
-
-        RenderTarget(RenderTarget &&s) = default;
-
-        std::optional<std::shared_ptr<Image>> get_image_by_path(
-            const std::string& path
-        ) {
-            auto iterator_to_image = _image_map.find(path);
-
-            if (iterator_to_image != _image_map.end())
-            {
-                return {iterator_to_image->second};
-            }
-
-            return {};
-        }
-    };
-
-    export class Material {
-        std::shared_ptr<ShaderModule> _shader;
-        std::unique_ptr<GrowingDescriptorPool> _my_pool;
-
-    public:
-        Material(
-            std::shared_ptr<ShaderModule> &shader
-        ) : _shader(shader) {
-            _my_pool =
-                    std::unique_ptr<GrowingDescriptorPool>(
-                        new GrowingDescriptorPool(shader, 16)
-                    );
-        }
-
-        std::shared_ptr<Image> compute_to_image(
-            std::uint32_t width,
-            std::uint32_t height,
-            const std::string &shader_name,
-            std::optional<Iterator<
-                std::tuple<std::string &, Resource *>
-            > &> resource
-        );
-    };
-
-    export class PostProcShader
-    {
-        static const std::uint32_t GROUP_SIZE_X = 32;
-        static const std::uint32_t GROUP_SIZE_Y = 32;
-        static const std::uint32_t GROUP_SIZE_Z = 1;
-
-        std::unordered_map<std::string, std::string> _image_resource_mapping;
-        std::string _output_image;
-        std::shared_ptr<ShaderModule> _shader;
-        std::unique_ptr<GrowingDescriptorPool> _descriptor_pool;
-
-        std::shared_ptr<GrowingDescriptorPool::ManagedDescriptorSet>
-        fill_descriptor_set(
-            RenderTarget& render_target
-        );
-
-    public:
-        PostProcShader(
-            std::shared_ptr<ShaderModule>& module, //module containing postprocess functions
-            std::unordered_map<std::string, std::string> mapping, //Mapping of postprocess inputs
-            std::string  output_image
-        ) :_shader(module), _image_resource_mapping(std::move(mapping)), _output_image(std::move(output_image))
-        {
-            _descriptor_pool = std::make_unique<GrowingDescriptorPool>(
-                _shader, 16
-            );
-        }
-
-        void apply_to_render_target(
-            const std::string& shader_name,
-            RenderTarget& render_target
-        );
-
-        //If module contains only one compute shader calls it without name
-        void apply_to_render_target(
-           RenderTarget& render_target
-       );
-    };
+    inline const std::string LP_RESULT_NAME = "result_texture";
+    inline const std::string LP_NORMAL_MAP_NAME = "normal_map";
+    inline const std::string LP_POSITION_MAP_NAME = "position_map";
+    inline const std::string LP_MATERIAL_MAP_NAME = "material_map";
 
     class RenderManager {
-    private:
         struct AdditionalImageTarget
         {
             std::string name;
@@ -462,7 +319,7 @@ namespace RenderEngine {
             std::uint32_t width,
             std::uint32_t height,
             std::optional<Iterator<
-                std::tuple<std::string &, Resource *>
+                std::tuple<const std::string &, Resource *>
             > &>resource = {}
         ) {
             if (!_materials.contains(material_name)) {

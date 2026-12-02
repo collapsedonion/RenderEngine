@@ -14,6 +14,9 @@ add_library(
         ${REE_SOURCE}/render_manager.cpp
         ${REE_SOURCE}/growing_descriptor_pool.cpp
         ${REE_SOURCE}/scene_data.cpp
+        ${REE_SOURCE}/render_target.cpp
+        ${REE_SOURCE}/material.cpp
+        ${REE_SOURCE}/post_proc_shader.cpp
 )
 
 file(GLOB REE_MODULES_FILES ${REE_MODULES}/*.cppm)
@@ -27,7 +30,6 @@ target_sources(
         FILES
         ${REE_MODULES_FILES}
 )
-
 
 target_sources(
         RenderEngine_Engine

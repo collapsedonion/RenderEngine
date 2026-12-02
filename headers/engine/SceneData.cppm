@@ -142,7 +142,7 @@ namespace RenderEngine {
 
             auto l_it = RangedIterator(
                 std::views::single(
-                    std::tuple<std::string&, Resource*>{
+                    std::tuple<const std::string&, Resource*>{
                         LP_LIGHT_INFO_NAME,
                         _scene_light_info.get()
                     }
@@ -161,7 +161,7 @@ namespace RenderEngine {
             auto it = RangedIterator(
                 std::views::single(
                     std::tuple<
-                        std::string&,
+                        const std::string&,
                         Resource*
                     >{
                         GP_CAMERA_MATRIX_NAME,
