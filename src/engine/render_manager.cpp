@@ -29,6 +29,7 @@ import GrowingDescriptorPool;
 import dynamic_dispatchable_iterator;
 import SceneData;
 import Dispatchers;
+import WindowManager;
 
 using namespace RenderEngine;
 using namespace std::literals;
@@ -77,8 +78,6 @@ void RenderManager::update_window_size(std::uint32_t width, std::uint32_t height
     }
 }
 
-GLFWwindow* RenderManager::_window = nullptr;
-
 void window_resize_callback(GLFWwindow* window, int width, int height);
 
 void RenderManager::init(
@@ -93,26 +92,7 @@ void RenderManager::init(
 
     _initialized = true;
 
-    //glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
-
-    if (!glfwInit())
-    {
-        const char* err;
-        glfwGetError(&err);
-        throw std::runtime_error(std::format("Failed to init GLFW: {}", err));
-    }
-    glfwInitVulkanLoader(vkGetInstanceProcAddr);
-    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-
-    _window = glfwCreateWindow(
-        800,
-        600,
-        "Engine",
-        nullptr,
-        nullptr
-    );
-
-    RenderEngine::init(_window);
+    RenderEngine::init(WindowManager::get_window_handle());
 
     auto spvCode = re_load_spirv_code(shader_code_path.c_str());
 
@@ -155,7 +135,7 @@ void RenderManager::init(
         16
     );
 
-    glfwSetWindowSizeCallback(_window, &window_resize_callback);
+    glfwSetWindowSizeCallback(WindowManager::get_window_handle(), &window_resize_callback);
 }
 
 void RenderManager::add_post_proc_shader(const std::string& path_to_module, const std::string& shader_name,
@@ -194,7 +174,7 @@ void RenderManager::start_loop(
     auto previous_time_point = std::chrono::high_resolution_clock::now();
 
     while (
-        !glfwWindowShouldClose(_window)
+        !glfwWindowShouldClose(WindowManager::get_window_handle())
         &&
         !app_finished
     )
@@ -364,7 +344,7 @@ void RenderManager::set_scene_aspect_source(const std::string& name, SceneResolu
     {
         _window_sized_scenes.insert(name);
         int width, height;
-        glfwGetWindowSize(_window, &width, &height);
+        glfwGetWindowSize(WindowManager::get_window_handle(), &width, &height);
         _scenes.at(name).set_aspect(width, height, true);
     }
 
@@ -496,8 +476,6 @@ void RenderManager::stop()
 
     RenderEngine::release();
 
-    glfwDestroyWindow(_window);
-    glfwTerminate();
     _initialized = false;
 }
 

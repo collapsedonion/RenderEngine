@@ -17,6 +17,7 @@ add_library(
         ${REE_SOURCE}/render_target.cpp
         ${REE_SOURCE}/material.cpp
         ${REE_SOURCE}/post_proc_shader.cpp
+        ${REE_SOURCE}/window_manager.cpp
 )
 
 file(GLOB REE_MODULES_FILES ${REE_MODULES}/*.cppm)

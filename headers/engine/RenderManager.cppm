@@ -87,8 +87,6 @@ namespace RenderEngine {
             AdditionalImageTarget
         > _additional_image_targets;
 
-
-        static GLFWwindow *_window;
         static GrowingDescriptorPool *_gdp;
         static GrowingDescriptorPool *_light_pass_descriptor_pool;
 

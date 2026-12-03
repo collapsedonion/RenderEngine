@@ -16,14 +16,29 @@ import std;
 #endif
 
 import RenderManager;
+import WindowManager;
 import resource_lib;
 import render_engine;
 import RenderEngineEnumeration;
 
 using namespace RenderEngine;
 
+glm::vec3 camera_eye = {0, 0, -1};
+
 int main() {
-    dlopen("libGLX_nvidia.so.0", RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE);
+    WindowManager::start();
+
+    WindowManager::set_mouse_captured();
+
+    WindowManager::add_mouse_callback(
+        "mouse_1",
+        [&](WindowManager::MouseState ms)
+        {
+            camera_eye.y += ms.delta_y / 1000.0;
+            camera_eye.x += ms.delta_x / 1000.0;
+            camera_eye = normalize(camera_eye);
+        }
+    );
 
     RenderManager::init(
         "../shaders/compiled/engine_geometry_pass.spv",
@@ -173,6 +188,11 @@ int main() {
         [=, &counter](double dt) {
             counter += static_cast<float>(dt);
 
+            RenderManager::set_scene_camera_eye(
+                "main_scene",
+                camera_eye
+            );
+
             for (uint32_t i = 0; i < 10; i++) {
                 std::string name = std::format("teapot_{}", i);
 
@@ -226,6 +246,7 @@ int main() {
     gradient.reset();
 
     RenderManager::stop();
+    WindowManager::stop();
 
     return 0;
 }
