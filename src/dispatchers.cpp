@@ -105,11 +105,10 @@ void RenderEngine::dispatch_compute_shader(
 
     vkb_device_lock.unlock();
 
-    std::thread t(
-        [=]() {
-            vk::Fence t_fence = fence;
+    clean_thread->add_clean_task(
+        fence,
+        [=] {
             vk::CommandBuffer t_buffer = command_buffer;
-            auto _ = device.waitForFences(t_fence, true, UINT64_MAX);
 
             for (auto* set : set_copy)
             {
@@ -117,7 +116,6 @@ void RenderEngine::dispatch_compute_shader(
             }
 
             vkb_device_lock.lock();
-            device.destroy(t_fence);
             vk_pool_lock.lock();
             device.freeCommandBuffers(vk_render_command_pool, 1, &t_buffer);
             vk_pool_lock.unlock();
@@ -125,7 +123,6 @@ void RenderEngine::dispatch_compute_shader(
         }
     );
 
-    t.detach();
 }
 
 void RenderEngine::dispatch_graphics_pipeline(
@@ -199,7 +196,7 @@ RenderRecorder::~RenderRecorder()
 
     for (auto& set : this->_captured_sets)
     {
-        set.lock()->lock_set();
+        set->lock_set();
     }
 
     vk::FenceCreateInfo fence_info{};
@@ -209,24 +206,15 @@ RenderRecorder::~RenderRecorder()
     vkb_device_lock.unlock();
     auto captured_set = std::move(this->_captured_sets);
 
-    std::thread t(
-        [fence, device, captured_set](
-            std::vector<vk::CommandBuffer>&& command_buffers,
-            vk::CommandBuffer main_cb
-        ) {
-            auto _ = device.waitForFences(
-                fence,
-                true,
-                UINT64_MAX
-            );
-
+    clean_thread->add_clean_task(fence,
+        [device, captured_set, main_cb = _main_command_buffer, command_buffers = std::move(this->_command_buffers)]
+         {
             for (auto set : captured_set)
             {
-                set.lock()->unlock_set();
+                set->unlock_set();
             }
 
             vkb_device_lock.lock();
-            device.destroy(fence);
             vk_pool_lock.lock();
 
             device.freeCommandBuffers(vk_render_command_pool, 1, &main_cb);
@@ -239,12 +227,8 @@ RenderRecorder::~RenderRecorder()
 
             vk_pool_lock.unlock();
             vkb_device_lock.unlock();
-        },
-        std::move(this->_command_buffers),
-        _main_command_buffer
+        }
     );
-
-    t.detach();
 
     delete rf;
 }
@@ -277,7 +261,12 @@ void RenderRecorder::render(std::shared_ptr<ShaderModule> shader_module, const s
         {
             this->_captured_sets.insert_range(
                 this->_captured_sets.end(),
-                std::views::all(robject.sets));
+                std::views::all(robject.sets) | std::views::transform(
+                    [](auto set)
+                    {
+                        return set.lock();
+                    }
+                ));
             return robject;
         }) |
         std::ranges::to<std::vector<RenderObject>>();

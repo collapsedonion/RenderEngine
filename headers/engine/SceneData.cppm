@@ -177,6 +177,8 @@ namespace RenderEngine {
             update_camera_state();
         }
 
+        ~SceneData();
+
         auto get_render_objects(std::size_t render_target_width, std::size_t render_target_height) {
             update_camera_state(render_target_width, render_target_height);
 

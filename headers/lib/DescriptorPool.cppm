@@ -96,6 +96,9 @@ export namespace RenderEngine
 
     private:
         std::shared_ptr<ShaderModule> _shader_module;
+
+        std::unordered_set<DescriptorSet*> _my_sets;
+
         vk::DescriptorPool _pool = {};
         std::uint32_t _max_set = 0;
         std::uint32_t _allocated_layouts = 0;
@@ -127,6 +130,6 @@ export namespace RenderEngine
 
         std::vector<std::shared_ptr<DescriptorSet>> create_sets(
             Iterator<std::uint32_t>& set_indices
-        ) const;
+        );
     };
 }

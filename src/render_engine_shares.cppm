@@ -18,6 +18,8 @@ export import vulkan;
 export import std;
 #endif
 
+export import cleanup_thread;
+
 export struct AdditionalExtensions
 {
     bool extended_color_space = false;
@@ -27,10 +29,14 @@ export vkb::Instance vkb_instance;
 export vkb::PhysicalDevice vkb_physical_device;
 export AdditionalExtensions enabled_additional_extensions = {};
 export vk::SurfaceKHR vk_surface;
+
 export vkb::Device vkb_device;
 export std::recursive_mutex vkb_device_lock{};
+
 export vk::Queue vk_queue;
 export vkb::Swapchain vkb_swap_chain;
+
+export std::unique_ptr<RenderEngine::CleanupThreadHandle> clean_thread = {};
 
 export VmaAllocator vma_allocator;
 

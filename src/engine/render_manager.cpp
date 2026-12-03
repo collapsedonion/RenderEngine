@@ -476,7 +476,11 @@ void RenderManager::stop()
         return;
     }
 
+    glfwPollEvents();
     RenderEngine::wait_device_free();
+
+    delete _light_pass_descriptor_pool;
+    delete _gdp;
 
     _materials.clear();
     _pp_shaders.clear();
@@ -488,14 +492,13 @@ void RenderManager::stop()
     _light_pass_module.reset();
     _geometry_shader_module.reset();
 
-    delete _light_pass_descriptor_pool;
-    delete _gdp;
     ResourceLib::free_resource_manager();
 
     RenderEngine::release();
 
     glfwDestroyWindow(_window);
     glfwTerminate();
+    _initialized = false;
 }
 
 void window_resize_callback(GLFWwindow* window, int width, int height)

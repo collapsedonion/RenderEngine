@@ -111,6 +111,13 @@ void SceneData::update_camera_state(
     this->_camera_buffer->unmap();
 }
 
+SceneData::~SceneData()
+{
+    this->_render_objects.clear();
+    this->_light_source_descriptor_set.reset();
+    this->_camera_descriptor_set.reset();
+}
+
 void SceneData::remove_render_object(
     const std::string &name
 ) {

@@ -131,6 +131,10 @@ void RenderEngine::init(
     auto features1_4= VkPhysicalDeviceVulkan14Features{};
     features1_4.dynamicRenderingLocalRead = true;
 
+    auto device_derivatives_features = VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR{};
+    device_derivatives_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR;
+    device_derivatives_features.computeDerivativeGroupQuads = true;
+
     auto physical_device_selector = vkb::PhysicalDeviceSelector(
                 vkb_instance, vk_surface)
             .add_required_extensions({
@@ -143,6 +147,10 @@ void RenderEngine::init(
                 VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME,
                 VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME
             })
+#ifndef __APPLE__
+            .add_required_extension(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME)
+            .add_required_extension_features(device_derivatives_features)
+#endif
             .set_required_features(features)
             .set_required_features_12(features1_2)
             .set_required_features_13(features1_3)
@@ -261,6 +269,8 @@ void RenderEngine::init(
     vk_empty_descriptor_set_layout = vk_device.createDescriptorSetLayout(
         empty_set_layout_create_info
     );
+
+    clean_thread = std::make_unique<CleanupThreadHandle>();
 }
 
 void RenderEngine::wait_device_free() {
@@ -272,10 +282,28 @@ void RenderEngine::wait_device_free() {
 
 void RenderEngine::release() {
     RenderEngine::wait_device_free();
+    clean_thread = {};
+
     free_semaphores();
     vk::Device _device = vkb_device.device;
 
     for (auto &sem: vk_swap_chain_semaphores) {
         _device.destroy(sem);
     }
+
+    vk_swap_chain_semaphores.clear();
+
+    vkb_swap_chain.destroy_image_views(vk_swap_chain_views);
+    vk_swap_chain_views.clear();
+
+    destroy_swapchain(vkb_swap_chain);
+    _device.destroy(vk_render_command_pool);
+    _device.destroy(vk_transfer_command_pool);
+    _device.destroy(vk_empty_descriptor_set_layout);
+
+    vmaDestroyAllocator(vma_allocator);
+
+    destroy_device(vkb_device);
+    destroy_surface(vkb_instance, vk_surface);
+    destroy_instance(vkb_instance);
 }

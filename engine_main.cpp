@@ -2,6 +2,7 @@
 // Created by Роман  Тимофеев on 18.08.2026.
 //
 
+#include <dlfcn.h>
 #ifdef __APPLE__
 #include <functional>
 #include <format>
@@ -22,6 +23,8 @@ import RenderEngineEnumeration;
 using namespace RenderEngine;
 
 int main() {
+    dlopen("libGLX_nvidia.so.0", RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE);
+
     RenderManager::init(
         "../shaders/compiled/engine_geometry_pass.spv",
         "../shaders/compiled/engine_light_pass.spv"
@@ -147,7 +150,6 @@ int main() {
         LightSourceType::POINT
     );
 
-
     RenderManager::set_light_source_transform(
         "main_scene",
         "test_point",
@@ -220,6 +222,8 @@ int main() {
             return false;
         }
     );
+
+    gradient.reset();
 
     RenderManager::stop();
 

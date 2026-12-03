@@ -78,6 +78,7 @@ add_library(
         src/storage_buffer.cpp
         src/spirv_tools.cpp
         src/shader_module.cpp
+        src/cleanup_thread.cpp
         #src/re_c_interface.cpp
         src/dispatchers.cpp
         src/transporters.cpp
@@ -95,6 +96,7 @@ target_sources(
         src/render_engine_shares.cppm
         src/spirv_tools.cppm
         src/engine_constants.cppm
+        src/cleanup_thread.cppm
         FILE_SET private_headers
         TYPE HEADERS
         FILES

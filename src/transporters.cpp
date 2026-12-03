@@ -35,7 +35,8 @@ void RenderEngine::transfer_buffer_to_image(
     std::shared_ptr<RawBuffer>& src,
     std::shared_ptr<Image>& dst,
     std::function<void()> transfer_callback
-) {
+)
+{
     vk::Device device = vkb_device.device;
     vk::CommandBufferAllocateInfo cb_alloc_info{};
     cb_alloc_info.commandBufferCount = 1;
@@ -43,9 +44,9 @@ void RenderEngine::transfer_buffer_to_image(
     cb_alloc_info.level = vk::CommandBufferLevel::ePrimary;
     vk_pool_lock.lock();
     vk::CommandBuffer command_buffer =
-            device.allocateCommandBuffers(
-                cb_alloc_info
-            )[0];
+        device.allocateCommandBuffers(
+            cb_alloc_info
+        )[0];
     vk_pool_lock.unlock();
 
     ResourceFrame rf{};
@@ -90,12 +91,10 @@ void RenderEngine::transfer_buffer_to_image(
 
     rf.update_image_layouts();
 
-    std::thread t([=]() {
-        vk::Fence _fence = fence;
-        auto _ = device.waitForFences(_fence, true, UINT64_MAX);
 
+    clean_thread->add_clean_task(fence, [=]
+    {
         vkb_device_lock.lock();
-        device.destroyFence(_fence);
         auto _command_buffer = command_buffer;
         vk_pool_lock.lock();
         device.freeCommandBuffers(vk_transfer_command_pool, {_command_buffer});
@@ -103,13 +102,11 @@ void RenderEngine::transfer_buffer_to_image(
         transfer_callback();
         vkb_device_lock.unlock();
     });
-
-    t.detach();
 }
 
 void RenderEngine::transfer_image_to_image(
-     Iterator<ImageToImageInfo>& image_transfers,
-     std::function<void()> transfer_callback
+    Iterator<ImageToImageInfo>& image_transfers,
+    std::function<void()> transfer_callback
 )
 {
     vk::Device device = vkb_device.device;
@@ -120,9 +117,9 @@ void RenderEngine::transfer_image_to_image(
 
     vk_pool_lock.lock();
     vk::CommandBuffer command_buffer =
-            device.allocateCommandBuffers(
-                cb_alloc_info
-            )[0];
+        device.allocateCommandBuffers(
+            cb_alloc_info
+        )[0];
     vk_pool_lock.unlock();
 
     ResourceFrame rf{};
@@ -134,21 +131,22 @@ void RenderEngine::transfer_image_to_image(
     command_buffer.begin(cb_begin_info);
     vk_pool_lock.unlock();
 
-    while (image_transfers) {
+    while (image_transfers)
+    {
         auto& t = image_transfers.next();
         auto src = t.from_image.lock();
         auto dst = t.to_image.lock();
-        uint32_t from_w = t.from_width  ? t.from_width  : src->width()  - t.from_offset_x;
+        uint32_t from_w = t.from_width ? t.from_width : src->width() - t.from_offset_x;
         uint32_t from_h = t.from_height ? t.from_height : src->height() - t.from_offset_y;
-        uint32_t to_w   = t.to_width    ? t.to_width    : dst->width()  - t.to_offset_x;
-        uint32_t to_h   = t.to_height   ? t.to_height   : dst->height() - t.to_offset_y;
+        uint32_t to_w = t.to_width ? t.to_width : dst->width() - t.to_offset_x;
+        uint32_t to_h = t.to_height ? t.to_height : dst->height() - t.to_offset_y;
         rf.record_image_transport(
             command_buffer,
             src.get(), dst.get(),
             {t.from_offset_x, t.from_offset_y},
             {from_w, from_h},
-            {t.to_offset_x,   t.to_offset_y},
-            {to_w,   to_h}
+            {t.to_offset_x, t.to_offset_y},
+            {to_w, to_h}
         );
     }
 
@@ -179,30 +177,28 @@ void RenderEngine::transfer_image_to_image(
     queue.submit(submit_info, fence);
     vkb_device_lock.unlock();
 
-    std::thread t([=]() {
 
-        if (transfer_callback) {
+    clean_thread->add_clean_task(fence, [=]
+    {
+        if (transfer_callback)
+        {
             transfer_callback();
         }
-        vk::Fence _fence = fence;
-        auto _ = device.waitForFences(_fence, true, UINT64_MAX);
 
         vkb_device_lock.lock();
-        device.destroyFence(_fence);
         auto _command_buffer = command_buffer;
         vk_pool_lock.lock();
         device.freeCommandBuffers(vk_transfer_command_pool, {_command_buffer});
         vk_pool_lock.unlock();
         vkb_device_lock.unlock();
     });
-
-    t.detach();
 }
 
 void RenderEngine::transfer_buffer_to_buffer(
     Iterator<BufferToBufferInfo>& buffer_transfers,
     std::function<void()> transfer_callback
-) {
+)
+{
     vk::Device device = vkb_device.device;
     vk::CommandBufferAllocateInfo cb_alloc_info{};
     cb_alloc_info.commandBufferCount = 1;
@@ -210,9 +206,9 @@ void RenderEngine::transfer_buffer_to_buffer(
     cb_alloc_info.level = vk::CommandBufferLevel::ePrimary;
     vk_pool_lock.lock();
     vk::CommandBuffer command_buffer =
-            device.allocateCommandBuffers(
-                cb_alloc_info
-            )[0];
+        device.allocateCommandBuffers(
+            cb_alloc_info
+        )[0];
     vk_pool_lock.unlock();
 
     ResourceFrame rf{};
@@ -224,7 +220,8 @@ void RenderEngine::transfer_buffer_to_buffer(
     command_buffer.begin(cb_begin_info);
     vk_pool_lock.unlock();
 
-    while (buffer_transfers){
+    while (buffer_transfers)
+    {
         auto ti = buffer_transfers.next();
         rf.record_buffers_transport(command_buffer, ti);
     }
@@ -254,12 +251,9 @@ void RenderEngine::transfer_buffer_to_buffer(
     queue.submit(submit_info, fence);
     vkb_device_lock.unlock();
 
-    std::thread t([=]() {
-        vk::Fence _fence = fence;
-        auto _ = device.waitForFences(_fence, true, UINT64_MAX);
-
+    clean_thread->add_clean_task(fence,[=]
+    {
         vkb_device_lock.lock();
-        device.destroyFence(_fence);
         auto _command_buffer = command_buffer;
         vk_pool_lock.lock();
         device.freeCommandBuffers(vk_transfer_command_pool, {_command_buffer});
@@ -267,6 +261,4 @@ void RenderEngine::transfer_buffer_to_buffer(
         vkb_device_lock.unlock();
         transfer_callback();
     });
-
-    t.detach();
 }

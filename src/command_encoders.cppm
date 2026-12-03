@@ -465,27 +465,19 @@ public:
 
         rf.update_image_layouts();
 
-        std::thread t = std::thread(
-            [=](bool wait)
+        clean_thread->add_clean_task(
+            fence,
+            [=]
             {
-                auto _fence = fence;
                 auto _cb = cb;
-                if (wait)
-                {
-                    auto _ = device.waitForFences({_fence}, true, UINT64_MAX);
-                }
 
                 vkb_device_lock.lock();
-                device.destroy(_fence);
                 vk_pool_lock.lock();
                 device.freeCommandBuffers(vk_render_command_pool, {_cb});
                 vk_pool_lock.unlock();
                 vkb_device_lock.unlock();
-            },
-            true
+            }
         );
-
-        t.detach();
 
         return semaphores.first;
     }

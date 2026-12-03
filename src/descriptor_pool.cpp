@@ -40,6 +40,11 @@ bool isImageType(vk::DescriptorType type) {
 
 DescriptorPool::~DescriptorPool()
 {
+    for (auto sets : _my_sets)
+    {
+        sets->wait();
+    }
+
     vk::Device _device = vkb_device.device;
     vkb_device_lock.lock();
     _device.destroy(_pool);
@@ -72,7 +77,7 @@ DescriptorPool::DescriptorPool(
 
 std::vector<std::shared_ptr<DescriptorPool::DescriptorSet>> DescriptorPool::create_sets(
     Iterator<std::uint32_t>& set_indices
-    ) const
+    )
 {
     std::vector<vk::DescriptorSetLayout> set_layouts;
     std::vector<std::uint32_t> id_s;
@@ -113,6 +118,8 @@ std::vector<std::shared_ptr<DescriptorPool::DescriptorSet>> DescriptorPool::crea
         new_set->_set = set;
         new_set->_bound_resources.reserve(_shader_module->get_max_binding_count());
 
+        this->_my_sets.insert(new_set);
+
         result.push_back(std::shared_ptr<DescriptorSet>(new_set));
     }
 
@@ -121,13 +128,16 @@ std::vector<std::shared_ptr<DescriptorPool::DescriptorSet>> DescriptorPool::crea
 
 DescriptorPool::DescriptorSet::~DescriptorSet()
 {
-    this->wait();
     auto pool = _my_pool.lock();
 
     if (!pool)
     {
         return;
     }
+
+    this->wait();
+
+    pool->_my_sets.erase(this);
 
     vkb_device_lock.lock();
     vk::Device device = vkb_device.device;
