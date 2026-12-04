@@ -69,7 +69,6 @@ GrowingDescriptorPool::allocate_new_set(
 {
     auto free_set = get_free_set();
 
-    std::shared_lock lock{_alloc_pool_mutex};
 
     std::uint64_t id;
     std::uint32_t new_set_id;
@@ -82,6 +81,7 @@ GrowingDescriptorPool::allocate_new_set(
             allocate_new_pool();
         }
 
+        std::shared_lock lock{_alloc_pool_mutex};
         auto& [_id, _last_pool] = *(--_allocated_pools.end());
         id = _id;
         last_pool = &_last_pool;
@@ -89,10 +89,13 @@ GrowingDescriptorPool::allocate_new_set(
     }
     else
     {
+        std::shared_lock lock{_alloc_pool_mutex};
         id = free_set.value().first;
         new_set_id = free_set.value().second;
         last_pool = &_allocated_pools.at(id);
     }
+
+    std::shared_lock lock{_alloc_pool_mutex};
 
     auto range_it = RangedIterator(std::views::single(_set_id));
 

@@ -10,6 +10,11 @@ struct LightSource{
     float4 position;
     float4 direction;
     LightType type;
+    float spot_angle;
+    float q_damp;
+    float l_damp;
+    float rem;
+    float amp;
 }
 
 struct LightInfo{
@@ -75,14 +80,34 @@ void phong_shading_model(
         LightSource ls = *(p_light_source[i]);
         float4 lc = float4(ls.light_color.xyz, 1.0);
         float3 direction;
+        float damping = 1.0f;
+        float3 light_vector;
 
         switch(ls.type){
         case LightType::DIRECTIONAL:
             direction = -ls.direction.xyz;
             break;
-        case LightType::POINT:
-            direction = normalize(ls.position.xyz - my_position);
+        case LightType::POINT:{
+            light_vector = ls.position.xyz - my_position;
+            direction = normalize(light_vector);
+            float distance = abs(length(light_vector));
+            damping = ls.amp/(pow(distance, 2) * ls.q_damp + distance * ls.l_damp + ls.rem);
             break;
+        }
+
+        case LightType::SPOT:{
+            light_vector = ls.position.xyz - my_position;
+            direction = normalize(light_vector);
+            float distance = abs(length(light_vector));
+
+            damping = ls.amp/(pow(distance, 2) * ls.q_damp + distance * ls.l_damp + ls.rem);
+
+            float cos_angle = dot(-direction,  ls.direction.xyz);
+            if(cos(ls.spot_angle) > cos_angle || cos_angle < 0.0){
+                damping = 0.0;
+            }
+            break;
+        }
         default:
         }
 
@@ -92,7 +117,7 @@ void phong_shading_model(
         float diffuse_component = k_s.difuse * max(dot(my_normal, direction), 0.0);
         float specular_component = k_s.specular *
         pow(max(dot(reflected_ray, camera_dir), 0.0), k_s.shininess);
-        resulting_light += lc * (diffuse_component + specular_component);
+        resulting_light += lc * (diffuse_component + specular_component) * damping;
     }
 
     float4 res = float4(li.ambient_color, 1.0) * k_s.ambient + resulting_light;

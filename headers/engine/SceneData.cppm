@@ -14,7 +14,14 @@ module;
 #include <ranges>
 #endif
 
+
+
 export module SceneData;
+
+#ifdef __linux__
+import std;
+#endif
+
 import GrowingDescriptorPool;
 import RenderObject;
 import RenderEngineEnumeration;
@@ -53,6 +60,11 @@ namespace RenderEngine {
             1.0f / std::sqrt(2.0), 1.0f / std::sqrt(2.0), 0.0, 0.0f
         );
         alignas(4) LightSourceType type = LightSourceType::DIRECTIONAL;
+        alignas(4) float spot_angle = std::numbers::pi / 4.0;
+        alignas(4) float quadratic_damping = 1.0;
+        alignas(4) float linear_damping = 1.0;
+        alignas(4) float remnant = 1.0;
+        alignas(4) float amplitude = 10.0f;
     };
 
     export class SceneData {
@@ -75,10 +87,10 @@ namespace RenderEngine {
         struct ObjectMetadata {
             alignas(4) ColoringType c_type = ColoringType::UV_AS_COLOR;
             alignas(16) glm::vec4 color;
-            alignas(4) float specular_reflection = 0.8;
+            alignas(4) float specular_reflection = 0.1;
             alignas(4) float difuse_reflection = 0.8;
             alignas(4) float ambient_reflection = 1.0;
-            alignas(4) float shininess = 32.0;
+            alignas(4) float shininess = 1.0;
         };
 
         struct RObject {
@@ -225,6 +237,14 @@ namespace RenderEngine {
             const glm::vec3& color
         );
 
+        void set_light_source_damping_coeffs(
+            const std::string& name,
+            float amplitude,
+            float quad_damping,
+            float linear_damping,
+            float remainder
+        );
+
         void add_render_object(
             const std::string& name,
             const std::string& model_name,
@@ -270,9 +290,11 @@ namespace RenderEngine {
         );
 
         void set_camera_eye(
-            glm::vec3 camera_eye
+            glm::vec3 camera_eye,
+            glm::vec3 camera_up = glm::vec3(0,-1,0)
         ) {
             _camera_direction = camera_eye;
+            _camera_up = camera_up;
             _camera_updated = true;
         }
 

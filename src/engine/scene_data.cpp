@@ -213,7 +213,7 @@ void SceneData::set_light_source_transform(
     );
 
     l_source->position = glm::vec4(position, 0.0f);
-    l_source->direction = glm::vec4(direction, 0.0);
+    l_source->direction = normalize(glm::vec4(direction, 0.0));
 
     _light_sources.at(name)->unmap();
 }
@@ -231,6 +231,25 @@ void SceneData::set_light_source_color(
     );
 
     l_source->light_color = glm::vec4(color, 0.0);
+
+    _light_sources.at(name)->unmap();
+}
+
+void SceneData::set_light_source_damping_coeffs(const std::string& name, float amplitude, float quad_damping,
+    float linear_damping, float remainder)
+{
+    if (!_light_sources.contains(name)) {
+        return;
+    }
+
+    auto* l_source = reinterpret_cast<LightSource*>(
+        _light_sources.at(name)->map()
+    );
+
+    l_source->amplitude = amplitude;
+    l_source->quadratic_damping = quad_damping;
+    l_source->linear_damping = linear_damping;
+    l_source->remnant = remainder;
 
     _light_sources.at(name)->unmap();
 }

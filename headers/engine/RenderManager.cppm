@@ -152,6 +152,27 @@ namespace RenderEngine {
             );
         }
 
+        static void set_light_source_damping_coeffs(
+            const std::string &scene_name,
+            const std::string &light_name,
+            float amp,
+            float q_damp,
+            float l_damp,
+            float rem
+        ) {
+            if (!_scenes.contains(scene_name)) {
+                return;
+            }
+
+            _scenes.at(scene_name).set_light_source_damping_coeffs(
+                light_name,
+                amp,
+                q_damp,
+                l_damp,
+                rem
+            );
+        }
+
         static void set_light_source_transform(
             const std::string &scene_name,
             const std::string &light_name,
@@ -282,13 +303,14 @@ namespace RenderEngine {
 
         static void set_scene_camera_eye(
             const std::string &name,
-            glm::vec3 camera_eye
+            glm::vec3 camera_eye,
+            glm::vec3 camera_up = glm::vec3(0, -1, 0)
         ) {
             if (!_scenes.contains(name)) {
                 return;
             }
 
-            _scenes.at(name).set_camera_eye(camera_eye);
+            _scenes.at(name).set_camera_eye(camera_eye, camera_up);
         }
 
         static void set_scene_camera_position(

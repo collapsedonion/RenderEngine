@@ -42,7 +42,8 @@ int main()
         "mouse_1",
         [&](WindowManager::MouseState ms)
         {
-            angle_theta -= ms.delta_y / 1000.0;
+            angle_theta = std::clamp(angle_theta += ms.delta_y / 1000.0, -std::numbers::pi / 2.0,
+                                     std::numbers::pi / 2.0);
             angle_phi -= ms.delta_x / 1000.0;
         }
     );
@@ -133,14 +134,14 @@ int main()
 
     RenderManager::set_scene_fov("main_scene", 90);
 
-    for (uint32_t i = 0; i < 10; i++)
+    for (uint32_t i = 0; i < 50; i++)
     {
         std::string name = std::format("teapot_{}", i);
 
         RenderManager::add_render_object_to_scene(
             "main_scene",
             name,
-            i % 2 == 0 ? "teapot_model_0" : "pig_0"
+            i % 3 == 0 ? "teapot_model_0" : "pig_0"
         );
 
         RenderManager::set_render_objects_color(
@@ -190,7 +191,7 @@ int main()
     );
 
 
-    /*RenderManager::add_light_source(
+    RenderManager::add_light_source(
         "main_scene",
         "test_dir",
         LightSourceType::DIRECTIONAL
@@ -201,7 +202,6 @@ int main()
         "test_dir",
         glm::vec3(0, 0, 1.0)
     );
-    */
 
     RenderManager::add_light_source(
         "main_scene",
@@ -216,6 +216,43 @@ int main()
         glm::vec3(0.0)
     );
 
+    RenderManager::set_light_source_damping_coeffs(
+        "main_scene",
+        "test_point",
+        200,
+        1,
+        0,
+        2
+    );
+
+    RenderManager::add_light_source(
+        "main_scene",
+        "test_spot",
+        LightSourceType::SPOT
+    );
+
+    RenderManager::set_light_source_transform(
+        "main_scene",
+        "test_spot",
+        glm::vec3(0, 0, 10),
+        glm::vec3(0.0, 0, 1.0)
+    );
+
+    RenderManager::set_light_source_color(
+        "main_scene",
+        "test_spot",
+        glm::vec3(0, 1, 0)
+    );
+
+    RenderManager::set_light_source_damping_coeffs(
+        "main_scene",
+        "test_spot",
+        200,
+        1,
+        0,
+        2
+    );
+
     RenderManager::set_light_source_color(
         "main_scene",
         "test_point",
@@ -226,31 +263,31 @@ int main()
         [=](double dt)
         {
             glm::vec3 dir_forward = {
-                sin(angle_phi),
+                cos(angle_theta) * sin(angle_phi),
                 sin(angle_theta),
-                cos(angle_phi)
+                cos(angle_theta) * cos(angle_phi)
             };
 
             glm::vec3 dir_sideways = {
                 cos(angle_phi),
-                sin(angle_theta),
+                0.0,
                 -sin(angle_phi)
             };
 
-            position -= dir_forward * move_forward * 5.0f * static_cast<float>(dt);
-            position += dir_sideways * move_side * 5.0f * static_cast<float>(dt);
+            position += dir_forward * move_forward * 5.0f * static_cast<float>(dt);
+            position -= dir_sideways * move_side * 5.0f * static_cast<float>(dt);
 
             RenderManager::set_scene_camera_eye(
-                "main_scene",
-                position + dir_forward
-            );
-
-            RenderManager::set_scene_camera_position(
                 "main_scene",
                 position
             );
 
-            for (uint32_t i = 0; i < 15; i++)
+            RenderManager::set_scene_camera_position(
+                "main_scene",
+                position + dir_forward
+            );
+
+            for (uint32_t i = 0; i < 50; i++)
             {
                 std::string name = std::format("teapot_{}", i);
 
