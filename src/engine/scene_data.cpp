@@ -97,8 +97,8 @@ void SceneData::update_camera_state(
     act_up.y = -act_up.y;
 
     glm::mat4x4 camera_view = glm::lookAt(
+         _camera_direction,
         _camera_position,
-        _camera_direction,
        act_up
     );
 

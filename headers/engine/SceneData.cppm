@@ -276,6 +276,14 @@ namespace RenderEngine {
             _camera_updated = true;
         }
 
+        void set_camera_position(
+            glm::vec3 position
+        )
+        {
+            _camera_position = position;
+            _camera_updated = true;
+        }
+
         void set_aspect(std::uint32_t width, std::uint32_t height, bool forced = false) {
             if (!(this->_resolution_source == SceneResolutionSource::MANUAL || forced)) {
                 return;

@@ -20,6 +20,12 @@ std::unordered_map<
             std::function<void(WindowManager::MouseState)>
 > WindowManager::_registered_mouse_callbacks = {};
 
+
+std::unordered_map<
+    std::string,
+    std::function<void(std::uint32_t, bool)> //Code and state true if Pressed, false if Released
+> WindowManager::_registered_key_callbacks = {};
+
 void WindowManager::mouse_pos_callback(GLFWwindow* window, double x, double y)
 {
     _last_mouse_state.oldX = _last_mouse_state.newX;
@@ -34,6 +40,19 @@ void WindowManager::mouse_pos_callback(GLFWwindow* window, double x, double y)
     for (auto& callback : _registered_mouse_callbacks)
     {
         callback.second(_last_mouse_state);
+    }
+}
+
+void WindowManager::keyboard_callback(GLFWwindow* window, int key, int scan, int action, int mod)
+{
+    if (action == GLFW_REPEAT)
+    {
+        return;
+    }
+
+    for (auto& callback : _registered_key_callbacks)
+    {
+        callback.second(key, action == GLFW_PRESS);
     }
 }
 
@@ -60,6 +79,7 @@ void WindowManager::start()
 
     glfwGetCursorPos(_window_handle, &_last_mouse_state.newX, &_last_mouse_state.newY);
     glfwSetCursorPosCallback(_window_handle, mouse_pos_callback);
+    glfwSetKeyCallback(_window_handle, keyboard_callback);
 }
 
 void WindowManager::stop()

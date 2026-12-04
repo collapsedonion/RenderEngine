@@ -291,6 +291,17 @@ namespace RenderEngine {
             _scenes.at(name).set_camera_eye(camera_eye);
         }
 
+        static void set_scene_camera_position(
+            const std::string &name,
+            glm::vec3 camera_position
+        ) {
+            if (!_scenes.contains(name)) {
+                return;
+            }
+
+            _scenes.at(name).set_camera_position(camera_position);
+        }
+
         static void set_scene_aspect_source(
             const std::string &name,
             SceneResolutionSource source

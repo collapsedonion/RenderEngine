@@ -2,7 +2,6 @@
 // Created by Роман  Тимофеев on 18.08.2026.
 //
 
-#include <dlfcn.h>
 #ifdef __APPLE__
 #include <functional>
 #include <format>
@@ -10,6 +9,8 @@
 
 #include "glm/matrix.hpp"
 #include <glm/ext/matrix_transform.hpp>
+
+#include <GLFW/glfw3.h>
 
 #ifdef __linux__
 import std;
@@ -23,9 +24,16 @@ import RenderEngineEnumeration;
 
 using namespace RenderEngine;
 
-glm::vec3 camera_eye = {0, 0, -1};
+double angle_theta = 0.0;
+double angle_phi = 0.0; //XZ plane
 
-int main() {
+float move_forward = 0.0;
+float move_side = 0.0;
+
+glm::vec3 position = {0, 0, 0};
+
+int main()
+{
     WindowManager::start();
 
     WindowManager::set_mouse_captured();
@@ -34,9 +42,36 @@ int main() {
         "mouse_1",
         [&](WindowManager::MouseState ms)
         {
-            camera_eye.y += ms.delta_y / 1000.0;
-            camera_eye.x += ms.delta_x / 1000.0;
-            camera_eye = normalize(camera_eye);
+            angle_theta -= ms.delta_y / 1000.0;
+            angle_phi -= ms.delta_x / 1000.0;
+        }
+    );
+
+    WindowManager::add_key_callback(
+        "key_board_1",
+        [&](std::uint32_t key, bool pressed)
+        {
+            switch (key)
+            {
+            case GLFW_KEY_W:
+                move_forward += pressed ? 1.0 : -1.0;
+                break;
+
+            case GLFW_KEY_S:
+                move_forward -= pressed ? 1.0 : -1.0;
+                break;
+
+            case GLFW_KEY_A:
+                move_side -= pressed ? 1.0 : -1.0;
+                break;
+
+            case GLFW_KEY_D:
+                move_side += pressed ? 1.0 : -1.0;
+                break;
+
+            default:
+                break;
+            }
         }
     );
 
@@ -98,7 +133,8 @@ int main() {
 
     RenderManager::set_scene_fov("main_scene", 90);
 
-    for (uint32_t i = 0; i < 10; i++) {
+    for (uint32_t i = 0; i < 10; i++)
+    {
         std::string name = std::format("teapot_{}", i);
 
         RenderManager::add_render_object_to_scene(
@@ -113,13 +149,16 @@ int main() {
             glm::vec3(0, 0.5, 0.5)
         );
 
-        if (i % 2 == 0) {
+        if (i % 2 == 0)
+        {
             RenderManager::set_render_objects_texture(
                 "main_scene",
                 name,
                 ResourceLib::get_loaded_texture("bricks_text")
             );
-        } else {
+        }
+        else
+        {
             RenderManager::set_render_objects_texture(
                 "main_scene",
                 name,
@@ -185,24 +224,46 @@ int main() {
     );
 
     RenderManager::start_loop(
-        [=, &counter](double dt) {
+        [=, &counter](double dt)
+        {
             counter += static_cast<float>(dt);
+
+            glm::vec3 dir_forward = {
+                sin(angle_phi),
+                sin(angle_theta),
+                cos(angle_phi)
+            };
+
+            glm::vec3 dir_sideways = {
+                cos(angle_phi),
+                sin(angle_theta),
+                -sin(angle_phi)
+            };
+
+            position -= dir_forward * move_forward * 5.0f * static_cast<float>(dt);
+            position += dir_sideways * move_side * 5.0f * static_cast<float>(dt);
 
             RenderManager::set_scene_camera_eye(
                 "main_scene",
-                camera_eye
+                position + dir_forward
             );
 
-            for (uint32_t i = 0; i < 10; i++) {
+            RenderManager::set_scene_camera_position(
+                "main_scene",
+                position
+            );
+
+            for (uint32_t i = 0; i < 10; i++)
+            {
                 std::string name = std::format("teapot_{}", i);
 
                 auto transform =
-                        glm::translate(
-                            glm::mat4x4(1.0f),
-                            glm::vec3(-4.0 + (i % 2) * 8.0f, 5.0 * sin(counter + i), -6.0 * (i / 2))) *
-                        translate_mat *
-                        glm::rotate(glm::mat4x4(1.0), counter, glm::vec3(0, 1, 0)) *
-                        rotate_mat;
+                    glm::translate(
+                        glm::mat4x4(1.0f),
+                        glm::vec3(-4.0 + (i % 2) * 8.0f, 5.0 * sin(counter + i), -6.0 * (i / 2))) *
+                    translate_mat *
+                    glm::rotate(glm::mat4x4(1.0), counter, glm::vec3(0, 1, 0)) *
+                    rotate_mat;
 
                 RenderManager::set_render_objects_transform(
                     "main_scene",
