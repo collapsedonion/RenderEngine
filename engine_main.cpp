@@ -178,8 +178,6 @@ int main()
         SceneResolutionSource::WINDOW
     );
 
-    float counter = 0.0;
-
     auto translate_mat = glm::translate(
         glm::mat4x4(1.0f),
         glm::vec3(0.0f, 1.0f, -10.0f)
@@ -192,11 +190,18 @@ int main()
     );
 
 
-    RenderManager::add_light_source(
+    /*RenderManager::add_light_source(
         "main_scene",
         "test_dir",
         LightSourceType::DIRECTIONAL
     );
+
+    RenderManager::set_light_source_color(
+        "main_scene",
+        "test_dir",
+        glm::vec3(0, 0, 1.0)
+    );
+    */
 
     RenderManager::add_light_source(
         "main_scene",
@@ -213,21 +218,13 @@ int main()
 
     RenderManager::set_light_source_color(
         "main_scene",
-        "test_dir",
-        glm::vec3(0, 0, 1.0)
-    );
-
-    RenderManager::set_light_source_color(
-        "main_scene",
         "test_point",
         glm::vec3(1.0, 0.0, 0.0)
     );
 
     RenderManager::start_loop(
-        [=, &counter](double dt)
+        [=](double dt)
         {
-            counter += static_cast<float>(dt);
-
             glm::vec3 dir_forward = {
                 sin(angle_phi),
                 sin(angle_theta),
@@ -253,16 +250,15 @@ int main()
                 position
             );
 
-            for (uint32_t i = 0; i < 10; i++)
+            for (uint32_t i = 0; i < 15; i++)
             {
                 std::string name = std::format("teapot_{}", i);
 
                 auto transform =
                     glm::translate(
                         glm::mat4x4(1.0f),
-                        glm::vec3(-4.0 + (i % 2) * 8.0f, 5.0 * sin(counter + i), -6.0 * (i / 2))) *
+                        glm::vec3(-4.0 + (i % 2) * 8.0f, 0.0f, -6.0 + 6.0 * (i / 2))) *
                     translate_mat *
-                    glm::rotate(glm::mat4x4(1.0), counter, glm::vec3(0, 1, 0)) *
                     rotate_mat;
 
                 RenderManager::set_render_objects_transform(

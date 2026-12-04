@@ -78,7 +78,7 @@ namespace RenderEngine {
             alignas(4) float specular_reflection = 0.8;
             alignas(4) float difuse_reflection = 0.8;
             alignas(4) float ambient_reflection = 1.0;
-            alignas(4) float shininess = 2.0;
+            alignas(4) float shininess = 32.0;
         };
 
         struct RObject {
@@ -281,6 +281,7 @@ namespace RenderEngine {
         )
         {
             _camera_position = position;
+            _light_affecting_camera_update = true;
             _camera_updated = true;
         }
 
