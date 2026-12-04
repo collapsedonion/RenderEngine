@@ -23,8 +23,10 @@ import render_engine_shares;
 
 constexpr uint32_t SEMAPHORES_COUNT = 32;
 
+//Stores data about semaphore usage
 struct LastAccessResource {
     bool accessed = false;
+    //Stored semaphore field of last resources that this semaphore been assigned to
     std::vector<vk::Semaphore **> semaphore;
 };
 
@@ -56,15 +58,24 @@ std::pair<vk::Semaphore, bool> get_next_semaphore(
     uint32_t resource_count,
     vk::Semaphore ***resource_field
 ) {
+
+    //Check if all semaphores already in use and begin reusing them
     if (last_allocated == 0) {
         last_allocated = SEMAPHORES_COUNT;
     }
 
+    //Get pointer to next semaphore
     vk::Semaphore *new_semaphore = &allocated_semaphores[--last_allocated];
+
+    //get info about resources that potentially signal this semaphore
     auto &last_resource = semaphores_resources[last_allocated];
+
+    //Shows that this semaphore is used by someone and must be waited to use again
     bool wait = false;
 
     if (last_resource.accessed) {
+        //Checks if resources still signaling this semaphore
+        //If so, changes it to nullptr because resource will be waited to capture semaphore
         for (auto &res: last_resource.semaphore) {
             if (*res == new_semaphore) {
                 *res = nullptr;
@@ -78,6 +89,7 @@ std::pair<vk::Semaphore, bool> get_next_semaphore(
 
     last_resource.semaphore.resize(resource_count);
 
+    //Storing resources that will signal this semaphoree
     for (uint32_t i = 0; i < resource_count; i++) {
         *resource_field[i] = &allocated_semaphores[last_allocated];
         last_resource.semaphore[i] = resource_field[i];
@@ -86,23 +98,6 @@ std::pair<vk::Semaphore, bool> get_next_semaphore(
     last_resource.accessed = true;
 
     return {*new_semaphore, wait};
-}
-
-void test_semaphores() {
-    std::vector<vk::Semaphore *> pseudo_resources;
-    std::vector<vk::Semaphore **> semaphores;
-    pseudo_resources.reserve(20);
-
-    for (uint32_t i = 0; i < 20; i++) {
-        pseudo_resources.push_back(nullptr);
-        semaphores.push_back(&pseudo_resources[i]);
-    }
-
-    get_next_semaphore(5, semaphores.data());
-    get_next_semaphore(5, semaphores.data() + 5);
-    get_next_semaphore(5, semaphores.data() + 10);
-    get_next_semaphore(5, semaphores.data() + 15);
-    get_next_semaphore(5, semaphores.data() + 5);
 }
 
 bool is_waited(vk::Semaphore* semaphore) {

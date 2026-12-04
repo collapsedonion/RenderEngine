@@ -1,7 +1,7 @@
 //
 // Created by Роман  Тимофеев on 27.04.2026.
 //
-
+module;
 #include <VkBootstrap.h>
 
 #define GLFW_INCLUDE_VULKAN
@@ -10,7 +10,10 @@
 #include "uid.h"
 #include <re_typedefs.h>
 
+#include <memory>
+
 #include "export_macro.h"
+
 
 #if defined(__APPLE__)
 #include <iostream>
@@ -23,52 +26,17 @@
 #include <vulkan/vulkan.hpp>
 #endif
 
+module render_engine;
+
 #if defined(__linux__)
 import std;
 import vulkan;
 #endif
 import command_encoders;
 import synchronization;
-import storage_buffer;
 import render_engine_shares;
-import image;
-
-std::vector<vk::Image> vk_swap_chain_images;
-std::vector<VkImageView> vk_swap_chain_views;
-std::vector<vk::Semaphore> vk_swap_chain_semaphores{};
-
-std::vector<RE_Image> re_swap_chain_images{};
-
-uint32_t next_image_semaphore = 0;
-
-inline void init_swap_chain(bool recreate = false) {
-    const vk::SurfaceFormatKHR desired_format = {
-        vk::Format::eR8G8B8A8Srgb,
-        vk::ColorSpaceKHR::eSrgbNonlinear
-    };
-
-    auto swap_chain_builder = vkb::SwapchainBuilder(
-        vkb_device,
-        vk_surface
-    ).set_desired_format(desired_format);
-
-    swap_chain_builder.add_image_usage_flags(VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
-
-    if (recreate) {
-        swap_chain_builder.set_old_swapchain(vkb_swap_chain);
-        vkb_swap_chain.destroy_image_views(vk_swap_chain_views);
-    }
-
-    auto swap_chain = swap_chain_builder.build();
-
-    if (!swap_chain.has_value()) {
-        throw std::runtime_error(std::format("Failed to build swap chain: {}", swap_chain.error().message()));
-    }
-
-    vkb::destroy_swapchain(vkb_swap_chain);
-
-    vkb_swap_chain = swap_chain.value();
-}
+import Image;
+import engine_constants;
 
 inline void init_command_pool() {
     auto device = vk::Device(vkb_device.device);
@@ -94,49 +62,16 @@ inline void init_command_pool() {
     vk_render_command_pool = command_pool;
 }
 
-void populate_swapchain() {
-    auto images = vkb_swap_chain.get_images().value();
-    auto image_views = vkb_swap_chain.get_image_views().value();
-    vk_swap_chain_images.clear();
-    vk_swap_chain_views.clear();
-
-    vk_swap_chain_semaphores.reserve(vkb_swap_chain.image_count);
-    re_swap_chain_images.resize(vkb_swap_chain.image_count);
-
-    vk::Device _device = vkb_device.device;
-
-    for (auto semaphore: vk_swap_chain_semaphores) {
-        vkb_device_lock.lock();
-        _device.destroy(semaphore);
-        vkb_device_lock.unlock();
-    }
-
-    vk_swap_chain_semaphores.clear();
-
-    vk::SemaphoreCreateInfo sci{};
-
-    for (size_t i = 0; i < vkb_swap_chain.image_count; i++) {
-        vkb_device_lock.lock();
-        vk_swap_chain_semaphores.emplace_back(_device.createSemaphore(sci));
-        vkb_device_lock.unlock();
-    }
-
-
-    vk_swap_chain_images.reserve(images.size());
-    vk_swap_chain_views.reserve(images.size());
-
-    for (uint32_t i = 0; i < images.size(); i++) {
-        vk_swap_chain_images.emplace_back(images[i]);
-        vk_swap_chain_views.emplace_back(image_views[i]);
-    }
+bool RenderEngine::gamma_correction_required()
+{
+    return selected_sc_gamma_corrected;
 }
 
-EXPORT_RE void init_render_engine(
+void RenderEngine::init(
     GLFWwindow *window
 ) {
     uint32_t glfw_extension_count;
     const char **glfw_extensions = glfwGetRequiredInstanceExtensions(&glfw_extension_count);
-
 
     auto instance_builder =
             vkb::InstanceBuilder()
@@ -145,16 +80,24 @@ EXPORT_RE void init_render_engine(
             .enable_extensions(glfw_extension_count, glfw_extensions)
             .enable_validation_layers();
 
-    auto instance = instance_builder.build();
+    vkb::SystemInfo system_info = vkb::SystemInfo::get_system_info().value();
 
-    if (!instance.has_value()) {
+    if (system_info.is_extension_available(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME))
+    {
+        enabled_additional_extensions.extended_color_space = true;
+        instance_builder.enable_extension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+    }
+
+    auto instance_building_result = instance_builder.build();
+
+    if (!instance_building_result.has_value()) {
         throw std::runtime_error(std::format(
             "failed to create instance: {}",
-            instance.error().message()
+            instance_building_result.error().message()
         ));
     }
 
-    vkb_instance = instance.value();
+    vkb_instance = instance_building_result.value();
 
     VkSurfaceKHR surface;
 
@@ -166,15 +109,20 @@ EXPORT_RE void init_render_engine(
     );
 
     if (result != VK_SUCCESS) {
-        throw std::runtime_error("Failed to create surface");
+        const char* err_text;
+        glfwGetError(&err_text);
+        throw std::runtime_error(std::format("Failed to create surface {}", err_text));
     }
 
     vk_surface = vk::SurfaceKHR(surface);
 
+    auto features = VkPhysicalDeviceFeatures{};
+    features.shaderInt64 = true;
     //auto features1_1 = VkPhysicalDeviceVulkan11Features{};
 
     auto features1_2 = VkPhysicalDeviceVulkan12Features{};
     features1_2.timelineSemaphore = true;
+    features1_2.bufferDeviceAddress = true;
 
     auto features1_3 = VkPhysicalDeviceVulkan13Features{};
     features1_3.dynamicRendering = true;
@@ -183,8 +131,12 @@ EXPORT_RE void init_render_engine(
     auto features1_4= VkPhysicalDeviceVulkan14Features{};
     features1_4.dynamicRenderingLocalRead = true;
 
+    auto device_derivatives_features = VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR{};
+    device_derivatives_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR;
+    device_derivatives_features.computeDerivativeGroupQuads = true;
+
     auto physical_device_selector = vkb::PhysicalDeviceSelector(
-                vkb_instance)
+                vkb_instance, vk_surface)
             .add_required_extensions({
                 VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME,
                 VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME,
@@ -195,23 +147,27 @@ EXPORT_RE void init_render_engine(
                 VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME,
                 VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME
             })
+#ifndef __APPLE__
+            .add_required_extension(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME)
+            .add_required_extension_features(device_derivatives_features)
+#endif
+            .set_required_features(features)
             .set_required_features_12(features1_2)
             .set_required_features_13(features1_3)
-            .set_required_features_14(features1_4)
-            .set_surface(vk_surface);
+            .set_required_features_14(features1_4);
 
-    auto physical_device = physical_device_selector.select();
+    auto selected_physical_device = physical_device_selector.select();
 
-    if (!physical_device.has_value()) {
+    if (!selected_physical_device.has_value())
+    {
         throw std::runtime_error(std::format(
             "Failed to select physical device: {}",
-            physical_device.error().message()));
+            selected_physical_device.error().message()));
     }
 
-    vkb_physical_device = physical_device.value();
+    vkb_physical_device = selected_physical_device.value();
 
-    std::print("Found GPU: {}", vkb_physical_device.name);
-    std::flush(std::cout);
+    std::println("Found GPU: {}", vkb_physical_device.name);
 
     auto device = vkb::DeviceBuilder(
         vkb_physical_device
@@ -230,6 +186,55 @@ EXPORT_RE void init_render_engine(
     VkQueue queue = vkb_device.get_queue(vkb::QueueType::graphics).value();
 
     vk_queue = vk::Queue(queue);
+    vk::PhysicalDevice physical_device = vkb_physical_device.physical_device;
+
+    std::vector<vk::SurfaceFormatKHR> available_surface_formats = physical_device.getSurfaceFormatsKHR(
+        surface
+    );
+
+    //Searchin for display format with required usage, also rate them according to subjective BEST format declaration
+    vk::SurfaceFormatKHR selected_sc_format;
+    std::uint32_t selected_sc_rating = 0;
+    bool some_sc_format_selected = false;
+
+    for (auto& potential_format : available_surface_formats)
+    {
+        vk::FormatProperties potential_format_properties =
+            physical_device.getFormatProperties(potential_format.format);
+
+        if ((potential_format_properties.optimalTilingFeatures & SWAPCHAIN_REQUIRED_FEATURES) ==
+            SWAPCHAIN_REQUIRED_FEATURES
+            )
+        {
+            std::uint32_t _rating =
+                rate_color_space(potential_format.colorSpace) +
+                rate_display_format(potential_format.format);
+            if (_rating > selected_sc_rating || !some_sc_format_selected)
+            {
+                selected_sc_rating = _rating;
+                selected_sc_format = potential_format;
+            }
+
+            some_sc_format_selected = true;
+        }
+    }
+
+    if (!some_sc_format_selected)
+    {
+        std::println("Failed to find any suitable format");
+        throw std::runtime_error("No suitable swap-chain format");
+    }
+
+    selected_swap_chain_format = selected_sc_format;
+
+    std::println(
+        "Selected swap-chain format: {}\nWith color space: {}",
+        to_string(selected_swap_chain_format.format),
+        to_string(selected_swap_chain_format.colorSpace)
+    );
+
+    //Set flag if renderer should gamma correct
+    selected_sc_gamma_corrected = to_string(selected_sc_format.format).contains("Srgb") || to_string(selected_sc_format.colorSpace).contains("Nonlinear");
 
     init_swap_chain();
     populate_swapchain();
@@ -252,6 +257,7 @@ EXPORT_RE void init_render_engine(
     vma_allocator_create_info.instance = vkb_instance.instance;
     vma_allocator_create_info.pVulkanFunctions = &vulkan_functions;
     vma_allocator_create_info.vulkanApiVersion = VK_API_VERSION_1_4;
+    vma_allocator_create_info.flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
 
     vmaCreateAllocator(&vma_allocator_create_info, &vma_allocator);
 
@@ -263,120 +269,41 @@ EXPORT_RE void init_render_engine(
     vk_empty_descriptor_set_layout = vk_device.createDescriptorSetLayout(
         empty_set_layout_create_info
     );
+
+    clean_thread = std::make_unique<CleanupThreadHandle>();
 }
 
-EXPORT_RE void re_wait_device_free() {
+void RenderEngine::wait_device_free() {
     vk::Device device = vkb_device.device;
     vkb_device_lock.lock();
     device.waitIdle();
     vkb_device_lock.unlock();
 }
 
-EXPORT_RE void re_free_render_engine() {
-    re_wait_device_free();
+void RenderEngine::release() {
+    RenderEngine::wait_device_free();
+    clean_thread = {};
+
     free_semaphores();
     vk::Device _device = vkb_device.device;
 
     for (auto &sem: vk_swap_chain_semaphores) {
         _device.destroy(sem);
     }
-}
 
+    vk_swap_chain_semaphores.clear();
 
+    vkb_swap_chain.destroy_image_views(vk_swap_chain_views);
+    vk_swap_chain_views.clear();
 
-EXPORT_RE RE_pImage re_get_present_image() {
-    vk::Device vk_device = vkb_device.device;
+    destroy_swapchain(vkb_swap_chain);
+    _device.destroy(vk_render_command_pool);
+    _device.destroy(vk_transfer_command_pool);
+    _device.destroy(vk_empty_descriptor_set_layout);
 
-swap_chain_accssing:
+    vmaDestroyAllocator(vma_allocator);
 
-    if (next_image_semaphore >= vk_swap_chain_semaphores.size()) {
-        next_image_semaphore = 0;
-    }
-
-    int64_t id;
-
-    try
-    {
-        auto result = vk_device.acquireNextImageKHR(
-            vkb_swap_chain.swapchain,
-            UINT64_MAX,
-            vk_swap_chain_semaphores[next_image_semaphore],
-            {}
-        );
-        id = result.value;
-    }catch (vk::OutOfDateKHRError& _)
-    {
-        id = -1;
-    }
-
-    if (id == -1) {
-        re_wait_device_free();
-        init_swap_chain(true);
-        populate_swapchain();
-        goto swap_chain_accssing;
-    }
-
-    auto* image = &re_swap_chain_images[id];
-    image->is_swapchain = true;
-    image->image = vk_swap_chain_images[id];
-    image->view = vk_swap_chain_views[id];
-    image->last_layout = vk::ImageLayout::eUndefined;
-    image->uid = gen_uid();
-
-    image->semaphore = &vk_swap_chain_semaphores[next_image_semaphore];
-    image->width = vkb_swap_chain.extent.width;
-    image->height = vkb_swap_chain.extent.height;
-    image->format = static_cast<vk::Format>(vkb_swap_chain.image_format);
-    image->image_index = id;
-
-    next_image_semaphore++;
-
-    return image;
-}
-
-EXPORT_RE void re_present_image(
-    RE_pImage image
-) {
-    auto *_image = reinterpret_cast<RE_Image *>(image);
-
-    if (!_image->is_swapchain) {
-        return;
-    }
-
-    vk::Device device = vkb_device.device;
-
-    auto semaphore = ResourceFrame::transfer_images_layout(
-        std::views::single(std::pair{reinterpret_cast<RE_Image*>(image), I_PRESENT})
-    );
-
-    vk::SwapchainKHR swapchain = vkb_swap_chain.swapchain;
-
-    vk::PresentInfoKHR present_info = {};
-    present_info.waitSemaphoreCount = 1;
-    present_info.pWaitSemaphores = &semaphore;
-    present_info.pSwapchains = &swapchain;
-    present_info.swapchainCount = 1;
-    present_info.pImageIndices = &_image->image_index;
-
-    vkb_device_lock.lock();
-
-    try
-    {
-        auto result = vk_queue.presentKHR(present_info);
-        if (result != vk::Result::eSuccess)
-        {
-            vkb_device_lock.unlock();
-            free_semaphore(_image->semaphore);
-            return;
-        }
-    }catch (vk::OutOfDateKHRError& _)
-    {
-        vkb_device_lock.unlock();
-        free_semaphore(_image->semaphore);
-        return;
-    }
-
-    vkb_device_lock.unlock();
-
-    free_semaphore(_image->semaphore);
+    destroy_device(vkb_device);
+    destroy_surface(vkb_instance, vk_surface);
+    destroy_instance(vkb_instance);
 }
