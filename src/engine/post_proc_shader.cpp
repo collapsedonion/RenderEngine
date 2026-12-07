@@ -1,6 +1,15 @@
 //
 // Created by Onion on 02.12.2026.
 //
+module;
+
+#ifdef __APPLE__
+#include <vector>
+#include <memory>
+#include <string>
+#include <ranges>
+#include <cmath>
+#endif
 
 module PostProcShader;
 

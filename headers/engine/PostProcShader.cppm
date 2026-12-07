@@ -1,6 +1,13 @@
 //
 // Created by Onion on 02.12.2026.
 //
+module;
+
+#ifdef __APPLE__
+#include <cinttypes>
+#include <unordered_map>
+#include <memory>
+#endif
 
 export module PostProcShader;
 

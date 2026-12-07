@@ -5,6 +5,13 @@ module;
 
 #include <GLFW/glfw3.h>
 
+#ifdef __APPLE__
+#include <unordered_map>
+#include <cinttypes>
+#include <format>
+#include <functional>
+#endif
+
 module WindowManager;
 
 #ifdef __linux__

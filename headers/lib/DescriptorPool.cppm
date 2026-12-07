@@ -11,6 +11,7 @@ module;
 #include <unordered_map>
 #include <ranges>
 #include <atomic>
+#include <unordered_set>
 #endif
 
 export module DescriptorPool;

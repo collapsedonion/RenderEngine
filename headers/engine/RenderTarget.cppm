@@ -3,6 +3,12 @@
 //
 module;
 
+#ifdef __APPLE__
+#include <unordered_map>
+#include <memory>
+#include <optional>
+#endif
+
 export module RenderTarget;
 
 #ifdef __linux__

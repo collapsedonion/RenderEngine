@@ -2,6 +2,13 @@
 // Created by Onion on 03.12.2026.
 //
 
+module;
+
+#ifdef __APPLE__
+#include <vulkan/vulkan.hpp>
+#include <thread>
+#endif
+
 module cleanup_thread;
 
 import render_engine_shares;

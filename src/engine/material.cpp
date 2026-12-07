@@ -3,6 +3,12 @@
 //
 module;
 
+#ifdef __APPLE__
+#include <ranges>
+#include <cmath>
+#include <memory>
+#endif
+
 #include <re_typedefs.h>
 
 module Material;

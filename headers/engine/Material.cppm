@@ -3,6 +3,13 @@
 //
 module;
 
+#ifdef __APPLE__
+#include <cinttypes>
+#include <string>
+#include <memory>
+#include <optional>
+#endif
+
 export module Material;
 
 #ifdef __linux__

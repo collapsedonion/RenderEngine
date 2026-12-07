@@ -5,9 +5,17 @@ module;
 
 #include <GLFW/glfw3.h>
 
+#ifdef __APPLE__
+#include <unordered_map>
+#include <functional>
+#include <cinttypes>
+#endif
+
 export module WindowManager;
 
+#ifdef __linux__
 import std;
+#endif
 
 namespace RenderEngine
 {

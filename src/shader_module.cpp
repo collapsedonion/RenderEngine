@@ -6,7 +6,6 @@ module;
 
 #include <re_typedefs.h>
 
-#include "bits/simd_details.h"
 #define EXPORT_RE extern "C"
 
 #if defined(__APPLE__)

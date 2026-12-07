@@ -150,7 +150,7 @@ int main()
             glm::vec3(0, 0.5, 0.5)
         );
 
-        if (i % 2 == 0)
+        if (i % 3 == 0)
         {
             RenderManager::set_render_objects_texture(
                 "main_scene",
@@ -231,13 +231,6 @@ int main()
         LightSourceType::SPOT
     );
 
-    RenderManager::set_light_source_transform(
-        "main_scene",
-        "test_spot",
-        glm::vec3(0, 0, 10),
-        glm::vec3(0.0, 0, 1.0)
-    );
-
     RenderManager::set_light_source_color(
         "main_scene",
         "test_spot",
@@ -258,10 +251,13 @@ int main()
         "test_point",
         glm::vec3(1.0, 0.0, 0.0)
     );
+    float time_passed = 0.0;
 
     RenderManager::start_loop(
-        [=](double dt)
+        [=, &time_passed](double dt)
         {
+            time_passed += dt;
+
             glm::vec3 dir_forward = {
                 cos(angle_theta) * sin(angle_phi),
                 sin(angle_theta),
@@ -273,6 +269,14 @@ int main()
                 0.0,
                 -sin(angle_phi)
             };
+
+
+            RenderManager::set_light_source_transform(
+                "main_scene",
+                "test_spot",
+                glm::vec3(0.0, 0, 5),
+                normalize(glm::vec3(cos(time_passed * 4.0f), sin(time_passed * 4.0f), 1.0))
+            );
 
             position += dir_forward * move_forward * 5.0f * static_cast<float>(dt);
             position -= dir_sideways * move_side * 5.0f * static_cast<float>(dt);
@@ -294,7 +298,7 @@ int main()
                 auto transform =
                     glm::translate(
                         glm::mat4x4(1.0f),
-                        glm::vec3(-4.0 + (i % 2) * 8.0f, 0.0f, -6.0 + 6.0 * (i / 2))) *
+                        glm::vec3(-3.0 + (i % 2) * 7.0f, 5.0f * sin(time_passed + i / 2), -6.0 + 6.0 * (i / 2))) *
                     translate_mat *
                     rotate_mat;
 

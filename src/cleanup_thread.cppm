@@ -3,6 +3,12 @@
 //
 module;
 
+#ifdef __APPLE__
+#include <mutex>
+#include <queue>
+#include <functional>
+#include <vulkan/vulkan.hpp>
+#endif
 
 export module cleanup_thread;
 

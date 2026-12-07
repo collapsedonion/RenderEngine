@@ -5,6 +5,14 @@ module;
 
 #include <re_typedefs.h>
 
+#ifdef __APPLE__
+#include <optional>
+#include <meta>
+#include <format>
+#include <memory>
+#endif
+
+
 module RenderTarget;
 
 #ifdef __linux__
